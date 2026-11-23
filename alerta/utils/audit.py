@@ -80,11 +80,18 @@ class AuditTrail:
     def _fmt(app, category: str, event: str, message: str, user: str, customers: List[str], scopes: List[str],
              resource_id: str, type: str, request: Any, **extra: Any) -> str:
 
-        def get_redacted_data(r):
+        def get_redacted_data(r, resource_id):
             data = r.get_json(silent=True)
             if data and app.config['AUDIT_LOG_REDACT']:
                 if 'password' in data:
                     data['password'] = '[REDACTED]'
+                print(type, resource_id)
+                if type == 'credentials':
+                    username = resource_id.split(':', maxsplit=1)[0]
+                    if username == resource_id:
+                        resource_id = '[REDACTED]'
+                    else:
+                        resource_id = username + ':[REDACTED]'
             if app.config['AUDIT_LOG_JSON']:
                 return data
             return json.dumps(data)
@@ -110,7 +117,7 @@ class AuditTrail:
                 'method': request.method,
                 'url': request.url,
                 'args': request.args.to_dict(),
-                'data': get_redacted_data(request),
+                'data': get_redacted_data(request, resource_id),
                 'remoteIp': request.remote_addr,
                 'userAgent': request.headers.get('User-Agent')
             },
