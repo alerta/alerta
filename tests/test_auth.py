@@ -67,6 +67,14 @@ class AuthTestCase(unittest.TestCase):
         response = self.client.get('/alerts')
         self.assertEqual(response.status_code, 401)
 
+    def test_appengine_cron_headers_not_trusted(self):
+
+        headers = {'X-Appengine-Cron': 'true', 'X-Forwarded-For': '0.1.0.1'}
+        response = self.client.get('/users', headers=headers)
+        self.assertEqual(response.status_code, 401)
+        response = self.client.get('/management/housekeeping', headers=headers)
+        self.assertEqual(response.status_code, 401)
+
     def test_user_defined_key(self):
 
         self.assertEqual(self.api_key.key, 'demo-key')

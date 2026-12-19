@@ -169,10 +169,6 @@ def permission(scope=None):
                     g.scopes = current_app.config['READONLY_SCOPES']
                     return f(*args, **kwargs)
 
-            # Google App Engine Cron Service
-            if request.headers.get('X-Appengine-Cron', False) and request.headers.get('X-Forwarded-For', '') == '0.1.0.1':
-                return f(*args, **kwargs)
-
             raise ApiError('Missing authorization API Key or Bearer Token', 401)
 
         return wrapped
