@@ -1,3 +1,11 @@
+## v9.1.1 (2026-12-19)
+
+### Fix
+
+- **security**: enforce route scope for anonymous read-only access (GHSA-6mmw-cxmg-7xx3)
+- **security**: stop trusting App Engine cron headers (GHSA-pvpr-jxjh-r626)
+- use signature inspection instead of except TypeError for plugin compat (#2055)
+
 ## v9.1.0 (2026-03-28)
 
 ### Feat
