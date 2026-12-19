@@ -162,11 +162,12 @@ def permission(scope=None):
 
             # auth required for admin/write, but readonly is allowed
             if current_app.config['AUTH_REQUIRED'] and current_app.config['ALLOW_READONLY']:
-                g.user_id = None
-                g.login = None
-                g.customers = []
-                g.scopes = current_app.config['READONLY_SCOPES']
-                return f(*args, **kwargs)
+                if Permission.is_in_scope(scope, have_scopes=current_app.config['READONLY_SCOPES']):
+                    g.user_id = None
+                    g.login = None
+                    g.customers = []
+                    g.scopes = current_app.config['READONLY_SCOPES']
+                    return f(*args, **kwargs)
 
             # Google App Engine Cron Service
             if request.headers.get('X-Appengine-Cron', False) and request.headers.get('X-Forwarded-For', '') == '0.1.0.1':
