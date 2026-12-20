@@ -1,3 +1,20 @@
+## v9.1.2 (2026-12-20)
+
+### BREAKING CHANGE
+
+- Password-reset and e-mail verification links are now built from the new `DASHBOARD_URL` setting, never from request headers. Set `DASHBOARD_URL` to the web UI's URL when upgrading; without it the server refuses to send these e-mails.
+
+### Fix
+
+- **security**: keep request parameters out of Postgres SQL text and MongoDB search filters (GHSA-475x-jwr5-pv97)
+- **security**: enforce customer views on heartbeats, blackouts, notes, bulk endpoints, oEmbed and the Grafana webhook, and match IDs literally (GHSA-3j6p-82h2-7v87)
+- **security**: only admins may change an API key's user, and key updates keep the expiry (GHSA-p386-v34x-pg9w)
+- **security**: build e-mailed links from `DASHBOARD_URL`, not the `Referer` header, and answer `/auth/forgot` the same for every address (GHSA-359x-2985-9wrq)
+- use update_many and delete_many for MongoDB bulk tag, untag and delete (#2091)
+- return 501 for bulk actions when Celery is not installed (#2092)
+- fail sign-up and user creation when the user is not saved (#2093)
+- **deps**: bump pymongo from 4.16.0 to 4.20.3 (#2094)
+
 ## v9.1.1 (2026-12-19)
 
 ### Fix
