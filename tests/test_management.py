@@ -340,6 +340,39 @@ class ManagementTestCase(unittest.TestCase):
         expired_count = len(data.get('expired', []))
         self.assertGreaterEqual(expired_count, 10, f'Expected >= 10 expired, got {expired_count}. DEFAULT_PAGE_SIZE cap still active.')
 
+    def test_housekeeping_expired_alert_not_timed_out(self):
+
+        alert_ids = {}
+        for action in ['ack', 'shelve']:
+            alert = {
+                'event': 'node_down',
+                'resource': f'res-{action}',
+                'environment': 'Production',
+                'service': ['Test'],
+                'severity': 'major',
+                'timeout': 1
+            }
+            response = self.client.post('/alert', data=json.dumps(alert), headers=self.headers)
+            self.assertEqual(response.status_code, 201)
+            alert_id = json.loads(response.data.decode('utf-8'))['id']
+            response = self.client.put(f'/alert/{alert_id}/action', data=json.dumps({'action': action, 'timeout': 1}), headers=self.headers)
+            self.assertEqual(response.status_code, 200)
+            alert_ids[action] = alert_id
+
+        # alert timeout and ack/shelve timeout both pass
+        time.sleep(2)
+
+        response = self.client.get('/management/housekeeping', headers=self.headers)
+        self.assertEqual(response.status_code, 200)
+        data = json.loads(response.data.decode('utf-8'))
+        self.assertCountEqual(data['expired'], alert_ids.values())
+        self.assertEqual(data['unack'], [])
+        self.assertEqual(data['unshelve'], [])
+
+        for alert_id in alert_ids.values():
+            response = self.client.get('/alert/' + alert_id, headers=self.headers)
+            self.assertEqual(json.loads(response.data.decode('utf-8'))['alert']['status'], 'expired')
+
     def test_prometheus(self):
 
         response = self.client.get('/management/metrics')
