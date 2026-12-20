@@ -1,4 +1,5 @@
 from alerta.mcp.server import get_client, mcp
+from alerta.mcp.utils import quote_id
 
 # --- Users ---
 
@@ -22,7 +23,7 @@ async def get_user(user_id: str) -> dict:
     Args:
         user_id: The user ID
     """
-    return await get_client().get(f'/user/{user_id}')
+    return await get_client().get(f'/user/{quote_id(user_id)}')
 
 
 @mcp.tool()
@@ -60,7 +61,7 @@ async def update_user(user_id: str, **kwargs) -> dict:
         user_id: The user ID
         **kwargs: Fields to update (name, email, password, roles, text, status, attributes)
     """
-    return await get_client().put(f'/user/{user_id}', json=kwargs)
+    return await get_client().put(f'/user/{quote_id(user_id)}', json=kwargs)
 
 
 @mcp.tool()
@@ -70,7 +71,7 @@ async def delete_user(user_id: str) -> dict:
     Args:
         user_id: The user ID
     """
-    return await get_client().delete(f'/user/{user_id}')
+    return await get_client().delete(f'/user/{quote_id(user_id)}')
 
 
 # --- Groups ---
@@ -111,7 +112,7 @@ async def update_group(group_id: str, **kwargs) -> dict:
         group_id: The group ID
         **kwargs: Fields to update (name, text)
     """
-    return await get_client().put(f'/group/{group_id}', json=kwargs)
+    return await get_client().put(f'/group/{quote_id(group_id)}', json=kwargs)
 
 
 @mcp.tool()
@@ -121,7 +122,7 @@ async def delete_group(group_id: str) -> dict:
     Args:
         group_id: The group ID
     """
-    return await get_client().delete(f'/group/{group_id}')
+    return await get_client().delete(f'/group/{quote_id(group_id)}')
 
 
 @mcp.tool()
@@ -132,7 +133,7 @@ async def add_user_to_group(group_id: str, user_id: str) -> dict:
         group_id: The group ID
         user_id: The user ID to add
     """
-    return await get_client().put(f'/group/{group_id}/user/{user_id}')
+    return await get_client().put(f'/group/{quote_id(group_id)}/user/{quote_id(user_id)}')
 
 
 @mcp.tool()
@@ -143,7 +144,7 @@ async def remove_user_from_group(group_id: str, user_id: str) -> dict:
         group_id: The group ID
         user_id: The user ID to remove
     """
-    return await get_client().delete(f'/group/{group_id}/user/{user_id}')
+    return await get_client().delete(f'/group/{quote_id(group_id)}/user/{quote_id(user_id)}')
 
 
 # --- Permissions ---
@@ -193,7 +194,7 @@ async def delete_customer(customer_id: str) -> dict:
     Args:
         customer_id: The customer ID
     """
-    return await get_client().delete(f'/customer/{customer_id}')
+    return await get_client().delete(f'/customer/{quote_id(customer_id)}')
 
 
 # --- API Keys ---
@@ -244,4 +245,4 @@ async def delete_api_key(key: str) -> dict:
     Args:
         key: The API key ID
     """
-    return await get_client().delete(f'/key/{key}')
+    return await get_client().delete(f'/key/{quote_id(key)}')

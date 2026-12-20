@@ -9,7 +9,8 @@ httpx = pytest.importorskip('httpx')
 pytest.importorskip('mcp')
 
 from alerta.mcp.client import AlertaApiError, AlertaClient  # noqa: E402
-from alerta.mcp.utils import filter_params  # noqa: E402
+from alerta.mcp.compat import ToolError  # noqa: E402
+from alerta.mcp.utils import filter_params, quote_id  # noqa: E402
 
 
 class FilterParamsTestCase(unittest.TestCase):
@@ -37,6 +38,21 @@ class FilterParamsTestCase(unittest.TestCase):
     def test_int_values_stringify(self):
         result = filter_params(page=2)
         assert result == [('page', '2')]
+
+
+class QuoteIdTestCase(unittest.TestCase):
+
+    def test_plain_id_unchanged(self):
+        assert quote_id('8f2b3c4d-1234-5678-9abc-def012345678') == '8f2b3c4d-1234-5678-9abc-def012345678'
+
+    def test_reserved_characters_quoted(self):
+        assert quote_id('../_bulk/alerts') == '..%2F_bulk%2Falerts'
+        assert quote_id('x?status=closed#y') == 'x%3Fstatus%3Dclosed%23y'
+
+    def test_dot_segments_rejected(self):
+        for value in ('', '.', '..'):
+            with pytest.raises(ToolError):
+                quote_id(value)
 
 
 class AlertaClientTestCase(unittest.TestCase):
@@ -874,6 +890,39 @@ async def test_config_resource():
 
     assert json.loads(result)['status'] == 'ok'
     mock.get.assert_called_once_with('/config')
+
+
+# --- Path IDs ---
+
+@pytest.mark.asyncio
+async def test_alert_id_cannot_traverse_to_bulk_delete():
+    mock = _make_mock_client()
+    with _patch_get_client(mock):
+        from alerta.mcp.tools.alerts import delete_alert
+        await delete_alert('../_bulk/alerts')
+
+    mock.delete.assert_called_once_with('/alert/..%2F_bulk%2Falerts')
+
+
+@pytest.mark.asyncio
+async def test_group_id_cannot_traverse_to_delete_user():
+    mock = _make_mock_client()
+    with _patch_get_client(mock):
+        from alerta.mcp.tools.admin import remove_user_from_group
+        with pytest.raises(ToolError):
+            await remove_user_from_group('..', 'usr123')
+
+    mock.delete.assert_not_called()
+
+
+@pytest.mark.asyncio
+async def test_resource_id_quoted():
+    mock = _make_mock_client()
+    with _patch_get_client(mock):
+        from alerta.mcp.resources import alert_resource
+        await alert_resource('abc?status=closed')
+
+    mock.get.assert_called_once_with('/alert/abc%3Fstatus%3Dclosed')
 
 
 # --- Server ---

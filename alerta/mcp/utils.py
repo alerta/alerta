@@ -1,3 +1,8 @@
+from urllib.parse import quote
+
+from alerta.mcp.compat import ToolError
+
+
 def filter_params(**kwargs) -> list[tuple[str, str]]:
     """Build query params list, supporting multi-value fields."""
     params: list[tuple[str, str]] = []
@@ -12,3 +17,9 @@ def filter_params(**kwargs) -> list[tuple[str, str]]:
         else:
             params.append((key, str(value)))
     return params
+
+
+def quote_id(value: str) -> str:
+    if value in ('', '.', '..'):
+        raise ToolError(f'invalid id: {value!r}')
+    return quote(str(value), safe='')

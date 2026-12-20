@@ -1,5 +1,5 @@
 from alerta.mcp.server import get_client, mcp
-from alerta.mcp.utils import filter_params
+from alerta.mcp.utils import filter_params, quote_id
 
 
 @mcp.tool()
@@ -67,7 +67,7 @@ async def get_alert(alert_id: str) -> dict:
     Args:
         alert_id: The alert ID
     """
-    return await get_client().get(f'/alert/{alert_id}')
+    return await get_client().get(f'/alert/{quote_id(alert_id)}')
 
 
 @mcp.tool()
@@ -162,7 +162,7 @@ async def action_alert(
     if timeout is not None:
         body['timeout'] = timeout
 
-    return await get_client().put(f'/alert/{alert_id}/action', json=body)
+    return await get_client().put(f'/alert/{quote_id(alert_id)}/action', json=body)
 
 
 @mcp.tool()
@@ -173,7 +173,7 @@ async def tag_alert(alert_id: str, tags: list[str]) -> dict:
         alert_id: The alert ID
         tags: List of tags to add
     """
-    return await get_client().put(f'/alert/{alert_id}/tag', json={'tags': tags})
+    return await get_client().put(f'/alert/{quote_id(alert_id)}/tag', json={'tags': tags})
 
 
 @mcp.tool()
@@ -184,7 +184,7 @@ async def untag_alert(alert_id: str, tags: list[str]) -> dict:
         alert_id: The alert ID
         tags: List of tags to remove
     """
-    return await get_client().put(f'/alert/{alert_id}/untag', json={'tags': tags})
+    return await get_client().put(f'/alert/{quote_id(alert_id)}/untag', json={'tags': tags})
 
 
 @mcp.tool()
@@ -195,7 +195,7 @@ async def update_alert_attributes(alert_id: str, attributes: dict) -> dict:
         alert_id: The alert ID
         attributes: Dictionary of attribute key-value pairs to set
     """
-    return await get_client().put(f'/alert/{alert_id}/attributes', json={'attributes': attributes})
+    return await get_client().put(f'/alert/{quote_id(alert_id)}/attributes', json={'attributes': attributes})
 
 
 @mcp.tool()
@@ -206,7 +206,7 @@ async def add_alert_note(alert_id: str, text: str) -> dict:
         alert_id: The alert ID
         text: Note text
     """
-    return await get_client().put(f'/alert/{alert_id}/note', json={'text': text})
+    return await get_client().put(f'/alert/{quote_id(alert_id)}/note', json={'text': text})
 
 
 @mcp.tool()
@@ -216,7 +216,7 @@ async def get_alert_notes(alert_id: str) -> dict:
     Args:
         alert_id: The alert ID
     """
-    return await get_client().get(f'/alert/{alert_id}/notes')
+    return await get_client().get(f'/alert/{quote_id(alert_id)}/notes')
 
 
 @mcp.tool()
@@ -226,7 +226,7 @@ async def delete_alert(alert_id: str) -> dict:
     Args:
         alert_id: The alert ID
     """
-    return await get_client().delete(f'/alert/{alert_id}')
+    return await get_client().delete(f'/alert/{quote_id(alert_id)}')
 
 
 @mcp.tool()

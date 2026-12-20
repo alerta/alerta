@@ -1,4 +1,5 @@
 from alerta.mcp.server import get_client, mcp
+from alerta.mcp.utils import quote_id
 
 
 @mcp.tool()
@@ -76,7 +77,7 @@ async def update_blackout(blackout_id: str, **kwargs) -> dict:
         blackout_id: The blackout ID
         **kwargs: Fields to update (environment, service, resource, event, group, tags, startTime, endTime, duration, text)
     """
-    return await get_client().put(f'/blackout/{blackout_id}', json=kwargs)
+    return await get_client().put(f'/blackout/{quote_id(blackout_id)}', json=kwargs)
 
 
 @mcp.tool()
@@ -86,4 +87,4 @@ async def delete_blackout(blackout_id: str) -> dict:
     Args:
         blackout_id: The blackout ID
     """
-    return await get_client().delete(f'/blackout/{blackout_id}')
+    return await get_client().delete(f'/blackout/{quote_id(blackout_id)}')

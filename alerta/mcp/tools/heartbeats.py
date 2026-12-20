@@ -1,4 +1,5 @@
 from alerta.mcp.server import get_client, mcp
+from alerta.mcp.utils import quote_id
 
 
 @mcp.tool()
@@ -63,4 +64,4 @@ async def delete_heartbeat(heartbeat_id: str) -> dict:
     Args:
         heartbeat_id: The heartbeat ID
     """
-    return await get_client().delete(f'/heartbeat/{heartbeat_id}')
+    return await get_client().delete(f'/heartbeat/{quote_id(heartbeat_id)}')
