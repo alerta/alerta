@@ -615,11 +615,24 @@ async def test_bulk_delete_alerts():
 @pytest.mark.asyncio
 async def test_health_check():
     mock = _make_mock_client()
+    mock.get_text = AsyncMock(return_value=('OK', 200))
     with _patch_get_client(mock):
         from alerta.mcp.tools.management import health_check
-        await health_check()
+        result = await health_check()
 
-    mock.get.assert_called_once_with('/management/healthcheck')
+    mock.get_text.assert_called_once_with('/management/healthcheck')
+    assert result == {'status': 'ok', 'message': 'OK'}
+
+
+@pytest.mark.asyncio
+async def test_health_check_failed():
+    mock = _make_mock_client()
+    mock.get_text = AsyncMock(return_value=('HEARTBEAT_STALE: web01', 503))
+    with _patch_get_client(mock):
+        from alerta.mcp.tools.management import health_check
+        result = await health_check()
+
+    assert result == {'status': 'error', 'message': 'HEARTBEAT_STALE: web01'}
 
 
 @pytest.mark.asyncio

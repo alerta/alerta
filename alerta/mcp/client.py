@@ -32,21 +32,26 @@ class AlertaClient:
             timeout=30.0,
         )
 
-    async def _send(self, method: str, path: str, **kwargs: Any) -> httpx.Response:
+    async def _send(self, method: str, path: str, check: bool = True, **kwargs: Any) -> httpx.Response:
         send = getattr(self.client, method)
         try:
             resp = await send(path, **kwargs)
         except httpx.RequestError as e:
             raise AlertaApiError(f'{method.upper()} {path} failed: {e}') from e
-        try:
-            resp.raise_for_status()
-        except httpx.HTTPStatusError as e:
-            raise AlertaApiError(f'{method.upper()} {path} returned {resp.status_code}: {_error_message(resp)}') from e
+        if check:
+            try:
+                resp.raise_for_status()
+            except httpx.HTTPStatusError as e:
+                raise AlertaApiError(f'{method.upper()} {path} returned {resp.status_code}: {_error_message(resp)}') from e
         return resp
 
     async def get(self, path: str, params: dict | list | None = None) -> dict[str, Any]:
         resp = await self._send('get', path, params=params)
         return resp.json()
+
+    async def get_text(self, path: str) -> tuple[str, int]:
+        resp = await self._send('get', path, check=False)
+        return resp.text, resp.status_code
 
     async def post(self, path: str, json: dict | None = None) -> tuple[dict[str, Any], int]:
         resp = await self._send('post', path, json=json)
