@@ -610,12 +610,16 @@ class Alert:
         now = datetime.utcnow()
         has_expired = [Alert.from_db(alert) for alert in db.get_expired(expired_threshold, info_threshold)]
         expired_ids = {alert.id for alert in has_expired}
-        blackout = [Alert.from_db(alert) for alert in db.get_alerts_by_status(alarm_model.BLACKOUT_STATUS)]
+
+        def not_expired(records):
+            return [alert for alert in map(Alert.from_db, records) if alert.id not in expired_ids]
+
         return (
             has_expired,
-            [Alert.from_db(alert) for alert in db.get_unshelve()],
-            [Alert.from_db(alert) for alert in db.get_unack()],
-            [alert for alert in blackout if alert.id not in expired_ids and not db.is_blackout_period(alert, at=now)]
+            not_expired(db.get_unshelve()),
+            not_expired(db.get_unack()),
+            [alert for alert in not_expired(db.get_alerts_by_status(alarm_model.BLACKOUT_STATUS))
+             if not db.is_blackout_period(alert, at=now)]
         )
 
     def from_status(self, status: str, text: str = '', timeout: int = None) -> 'Alert':
