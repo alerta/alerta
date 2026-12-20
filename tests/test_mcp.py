@@ -110,6 +110,15 @@ def _make_mock_client():
     return client
 
 
+def _server(allow='admin'):
+    from alerta.mcp.compat import FastMCP
+    from alerta.mcp.config import allowed_levels
+    from alerta.mcp.server import add_tools
+    server = FastMCP(name='test')
+    add_tools(server, allowed_levels(allow))
+    return server
+
+
 # --- Async client tests ---
 
 @pytest.mark.asyncio
@@ -175,7 +184,7 @@ async def test_client_error_is_shown_to_mcp_client():
     client.client.get = AsyncMock(return_value=_mock_response(403, {'status': 'error', 'message': 'Missing required scope: read:alerts'}))
     with patch.object(server, '_client', client):
         with pytest.raises(Exception) as e:
-            await server.mcp.call_tool('get_environments', {})
+            await _server().call_tool('get_environments', {})
 
     assert 'Missing required scope: read:alerts' in str(e.value)
     assert 'secret-key' not in str(e.value)
@@ -691,7 +700,7 @@ async def test_create_user():
     mock = _make_mock_client()
     with _patch_get_client(mock):
         from alerta.mcp.tools.admin import create_user
-        await create_user(name='Test User', email='test@example.com', password='secret', roles=['user'])
+        await create_user(name='Test User', email='test@example.com', roles=['user'])
 
     args, kwargs = mock.post.call_args
     assert args[0] == '/user'
@@ -699,6 +708,15 @@ async def test_create_user():
     assert body['name'] == 'Test User'
     assert body['email'] == 'test@example.com'
     assert body['roles'] == ['user']
+    assert len(body['password']) >= 32
+
+
+def test_user_tools_take_no_password():
+    import inspect
+
+    from alerta.mcp.tools.admin import create_user, update_user
+    for fn in (create_user, update_user):
+        assert 'password' not in inspect.signature(fn).parameters
 
 
 @pytest.mark.asyncio
@@ -784,6 +802,22 @@ async def test_list_api_keys():
 
     args, kwargs = mock.get.call_args
     assert args[0] == '/keys'
+
+
+@pytest.mark.asyncio
+async def test_list_api_keys_hides_secrets():
+    mock = _make_mock_client()
+    mock.get = AsyncMock(return_value={'status': 'ok', 'total': 1, 'keys': [{
+        'id': 'k1', 'key': 'secret-key-value', 'href': 'http://localhost:8080/key/secret-key-value',
+        'user': 'admin@alerta.io', 'scopes': ['admin'], 'text': 'ci',
+    }]})
+    with _patch_get_client(mock):
+        from alerta.mcp.tools.admin import list_api_keys
+        result = await list_api_keys()
+
+    assert 'secret-key-value' not in json.dumps(result)
+    assert result['keys'] == [{'id': 'k1', 'user': 'admin@alerta.io', 'scopes': ['admin'], 'text': 'ci'}]
+    assert result['total'] == 1
 
 
 @pytest.mark.asyncio
@@ -914,10 +948,9 @@ async def test_config_resource():
      {'endTime': '2026-01-01T00:00:00Z', 'service': []}),
 ])
 async def test_update_tools_send_named_fields(tool, arguments, path, body):
-    from alerta.mcp import server
     mock = _make_mock_client()
     with _patch_get_client(mock):
-        await server.mcp.call_tool(tool, arguments)
+        await _server().call_tool(tool, arguments)
 
     mock.put.assert_called_once_with(path, json=body)
 
@@ -968,24 +1001,108 @@ async def test_lifespan_keeps_client_open_until_last_session_ends():
     assert client.client.is_closed
 
 
-@pytest.mark.parametrize('argv, transport', [
-    ([], 'stdio'),
-    (['stdio'], 'stdio'),
-    (['http'], 'streamable-http'),
+READ_TOOLS = {
+    'search_alerts', 'get_alert', 'get_alert_notes', 'get_alert_history', 'get_alert_counts', 'get_top_alerts',
+    'get_environments', 'get_services', 'get_alert_tags', 'list_blackouts', 'list_heartbeats', 'health_check',
+    'get_status',
+}
+WRITE_TOOLS = {
+    'create_alert', 'action_alert', 'tag_alert', 'untag_alert', 'update_alert_attributes', 'add_alert_note',
+    'delete_alert', 'create_blackout', 'update_blackout', 'delete_blackout', 'bulk_action_alerts',
+    'bulk_tag_alerts', 'bulk_delete_alerts', 'send_heartbeat', 'delete_heartbeat',
+}
+ADMIN_TOOLS = {
+    'list_users', 'get_user', 'create_user', 'update_user', 'delete_user', 'list_groups', 'create_group',
+    'update_group', 'delete_group', 'add_user_to_group', 'remove_user_from_group', 'list_permissions',
+    'list_customers', 'create_customer', 'delete_customer', 'list_api_keys', 'create_api_key', 'delete_api_key',
+}
+
+
+@pytest.mark.parametrize('value, levels', [
+    ('', {'read'}),
+    ('read', {'read'}),
+    ('write', {'read', 'write'}),
+    ('admin', {'read', 'write', 'admin'}),
+    ('write,admin', {'read', 'write', 'admin'}),
+    (' Write , ADMIN ,', {'read', 'write', 'admin'}),
 ])
-def test_main_selects_transport(argv, transport):
+def test_allowed_levels(value, levels):
+    from alerta.mcp.config import allowed_levels
+    assert allowed_levels(value) == levels
+
+
+@pytest.mark.parametrize('value', ['delete', 'write admin', 'write;admin', 'all'])
+def test_allowed_levels_rejects_unknown_values(value):
+    from alerta.mcp.config import allowed_levels
+    with pytest.raises(ValueError):
+        allowed_levels(value)
+
+
+def _run_main(argv=(), allow=''):
+    from alerta.mcp import server
+    from alerta.mcp.compat import FastMCP
+    fresh = FastMCP(name='test')
+    with patch('sys.argv', ['alerta-mcp', *argv]), patch('alerta.mcp.config.ALERTA_MCP_ALLOW', allow), \
+            patch.object(server, 'mcp', fresh), patch.object(fresh, 'run') as run:
+        server.main()
+    return fresh, run
+
+
+async def _tools(server):
+    return {t.name: t for t in await server.list_tools()}
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('allow, expected', [
+    ('', READ_TOOLS),
+    ('write', READ_TOOLS | WRITE_TOOLS),
+    ('admin', READ_TOOLS | WRITE_TOOLS | ADMIN_TOOLS),
+    ('write,admin', READ_TOOLS | WRITE_TOOLS | ADMIN_TOOLS),
+])
+async def test_main_adds_only_allowed_tools(allow, expected):
+    fresh, run = _run_main(allow=allow)
+
+    assert set(await _tools(fresh)) == expected
+    run.assert_called_once_with(transport='stdio')
+
+
+@pytest.mark.asyncio
+async def test_only_read_tools_are_marked_read_only():
+    fresh, _ = _run_main(allow='admin')
+
+    for name, t in (await _tools(fresh)).items():
+        assert t.annotations.model_dump(by_alias=True)['readOnlyHint'] is (name in READ_TOOLS), name
+
+
+def test_main_refuses_unknown_allow_value(capsys):
+    from alerta.mcp import server
+    with patch('sys.argv', ['alerta-mcp']), patch('alerta.mcp.config.ALERTA_MCP_ALLOW', 'write,delete'), \
+            patch.object(server.mcp, 'run') as run:
+        with pytest.raises(SystemExit) as e:
+            server.main()
+
+    assert e.value.code == 2
+    assert "unknown value 'delete'" in capsys.readouterr().err
+    run.assert_not_called()
+
+
+@pytest.mark.parametrize('argv', [['http'], ['stdio']])
+def test_main_takes_no_transport_argument(argv):
     from alerta.mcp import server
     with patch('sys.argv', ['alerta-mcp'] + argv), patch.object(server.mcp, 'run') as run:
-        server.main()
+        with pytest.raises(SystemExit) as e:
+            server.main()
 
-    run.assert_called_once_with(transport=transport)
+    assert e.value.code == 2
+    run.assert_not_called()
 
 
-def test_main_help_does_not_start_server():
+def test_main_help_does_not_start_server(capsys):
     from alerta.mcp import server
     with patch('sys.argv', ['alerta-mcp', '--help']), patch.object(server.mcp, 'run') as run:
         with pytest.raises(SystemExit) as e:
             server.main()
 
     assert e.value.code == 0
+    assert 'ALERTA_MCP_ALLOW' in capsys.readouterr().out
     run.assert_not_called()

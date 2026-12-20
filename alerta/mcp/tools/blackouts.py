@@ -1,8 +1,8 @@
-from alerta.mcp.server import get_client, mcp
+from alerta.mcp.server import get_client, tool
 from alerta.mcp.utils import quote_id
 
 
-@mcp.tool()
+@tool('read')
 async def list_blackouts(page: int = 1, page_size: int = 50) -> dict:
     """List alert suppression blackout periods.
 
@@ -14,7 +14,7 @@ async def list_blackouts(page: int = 1, page_size: int = 50) -> dict:
     return await get_client().get('/blackouts', params=params)
 
 
-@mcp.tool()
+@tool('write')
 async def create_blackout(
     environment: str,
     service: list[str] | None = None,
@@ -69,7 +69,7 @@ async def create_blackout(
     return result
 
 
-@mcp.tool()
+@tool('write')
 async def update_blackout(
     blackout_id: str,
     environment: str | None = None,
@@ -113,7 +113,7 @@ async def update_blackout(
     return await get_client().put(f'/blackout/{quote_id(blackout_id)}', json=body)
 
 
-@mcp.tool()
+@tool('write')
 async def delete_blackout(blackout_id: str) -> dict:
     """Delete a blackout period.
 
