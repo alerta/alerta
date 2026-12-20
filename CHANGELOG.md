@@ -1,3 +1,9 @@
+## v9.1.4 (2026-12-20)
+
+### Fix
+
+- **security**: users cannot change their own e-mail to an `ADMIN_USERS` address (GHSA-cm2h-6c2x-x5p3)
+
 ## v9.1.3 (2026-12-20)
 
 ### Fix
