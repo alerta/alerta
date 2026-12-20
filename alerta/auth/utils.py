@@ -1,6 +1,5 @@
 from datetime import datetime, timedelta
 from typing import TYPE_CHECKING, Any, List, cast
-from urllib.parse import urljoin
 from uuid import uuid4
 
 from flask import current_app, request
@@ -73,11 +72,11 @@ def create_token(user_id: str, name: str, login: str, provider: str, customers: 
     )
 
 
-def link(base_url, *parts):
-    if base_url.endswith('/'):
-        return urljoin(base_url, '/'.join(('#',) + parts))  # hashbang mode
-    else:
-        return urljoin(base_url, '/'.join(parts))  # html5 mode
+def dashboard_link(*parts: str) -> str:
+    base_url = current_app.config['DASHBOARD_URL']
+    if not base_url:
+        raise ApiError('DASHBOARD_URL must be set to send links by e-mail', 500)
+    return '/'.join((base_url.rstrip('/'),) + parts)
 
 
 def send_confirmation(user: 'User', token: str) -> None:
@@ -87,7 +86,7 @@ def send_confirmation(user: 'User', token: str) -> None:
            '{url}\n\n' \
            'You\'re receiving this email because you recently created a new Alerta account.' \
            ' If this wasn\'t you, please ignore this email.'.format(
-               name=user.name, email=user.email, url=link(request.referrer, 'confirm', token)
+               name=user.name, email=user.email, url=dashboard_link('confirm', token)
            )
     mailer.send_email(user.email, subject, body=text)
 
@@ -98,7 +97,7 @@ def send_password_reset(user: 'User', token: str) -> None:
            '{url}\n\n' \
            'You\'re receiving this email because you asked for a password reset of an Alerta account.' \
            ' If this wasn\'t you, please ignore this email.'.format(
-               url=link(request.referrer, 'reset', token)
+               url=dashboard_link('reset', token)
            )
     mailer.send_email(user.email, subject, body=text)
 

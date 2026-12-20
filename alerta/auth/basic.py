@@ -1,7 +1,8 @@
 from flask import current_app, jsonify, request
 from flask_cors import cross_origin
 
-from alerta.auth.utils import create_token, get_customers, not_authorized
+from alerta.auth.utils import (create_token, dashboard_link, get_customers,
+                               not_authorized)
 from alerta.exceptions import ApiError
 from alerta.models.permission import Permission
 from alerta.models.user import User
@@ -132,19 +133,18 @@ def forgot():
     except KeyError:
         raise ApiError("must supply 'email'", 400)
 
+    # Answer the same for every address, so this cannot be used to find accounts.
+    dashboard_link()
+
     user = User.find_by_email(email)
-    if user:
-        if not user.is_active:
-            raise ApiError('user not active', 403)
+    if user and user.is_active:
         user.send_password_reset()
 
         auth_audit_trail.send(current_app._get_current_object(), event='basic-auth-password-forgot',
                               message='user requested password reset', user=user.email, customers=[], scopes=[],
                               resource_id=user.id, type='user', request=request)
 
-        return jsonify(status='ok', message='password reset sent')
-    else:
-        raise ApiError('invalid email address', 400)
+    return jsonify(status='ok', message='if the address has an active account, a password reset link has been sent')
 
 
 @auth.route('/auth/reset/<hash>', methods=['OPTIONS', 'POST'])
