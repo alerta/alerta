@@ -7,6 +7,7 @@ import pytest
 
 httpx = pytest.importorskip('httpx')
 pytest.importorskip('mcp')
+pytest.importorskip('pytest_asyncio')
 
 from alerta.mcp.client import AlertaApiError, AlertaClient  # noqa: E402
 from alerta.mcp.compat import ToolError  # noqa: E402
