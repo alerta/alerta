@@ -1,4 +1,6 @@
+import json
 import unittest
+from unittest.mock import patch
 
 from alerta.app import create_app, db, plugins
 from alerta.models.enums import Scope
@@ -69,3 +71,17 @@ class AuthProxyTestCase(unittest.TestCase):
 
         response = self.client.get('/users', headers=headers)
         self.assertEqual(response.status_code, 200, response.data)
+
+    def test_proxy_user_create_failure(self):
+
+        headers = {
+            'X-Proxy-User': 'john2@doe.com',
+            'X-Proxy-Roles': 'user'
+        }
+
+        with patch('alerta.models.user.User.create', side_effect=Exception('database unavailable')):
+            response = self.client.get('/alerts', headers=headers)
+        self.assertEqual(response.status_code, 500, response.data)
+        data = json.loads(response.data.decode('utf-8'))
+        self.assertEqual(data['status'], 'error')
+        self.assertNotIn('alerts', data)
