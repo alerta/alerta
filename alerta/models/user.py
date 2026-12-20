@@ -60,11 +60,13 @@ class User:
 
     @classmethod
     def parse(cls, json: JSON) -> 'User':
+        if not json.get('password'):
+            raise ValueError('password not allowed to be empty')
         return User(
             id=json.get('id', None),
             name=json['name'],
             login=json.get('login', None) or json.get('email', None),
-            password=utils.generate_password_hash(json.get('password', '')),
+            password=utils.generate_password_hash(json['password']),
             email=json.get('email', None),
             status=json.get('status', None),
             roles=json.get('roles', list()),
@@ -74,6 +76,8 @@ class User:
         )
 
     def verify_password(self, password) -> bool:
+        if not self.password or not password:
+            return False
         return utils.check_password_hash(self.password, password)
 
     @property
@@ -175,7 +179,9 @@ class User:
             if '@' not in kwargs['email']:
                 raise ValueError(f"Value for \"email\" not valid: {kwargs['email']}")
             kwargs['email_verified'] = kwargs.get('email_verified', False)
-        if kwargs.get('password') is not None:
+        if 'password' in kwargs:
+            if not kwargs['password']:
+                raise ValueError('password not allowed to be empty')
             kwargs['password'] = utils.generate_password_hash(kwargs['password'])
         if 'role' in kwargs:
             kwargs['roles'] = [kwargs['role']]  # backwards compat

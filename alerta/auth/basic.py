@@ -73,6 +73,8 @@ def login():
         password = request.json['password']
     except KeyError:
         raise ApiError("must supply 'username' and 'password'", 401)
+    if not password:
+        raise ApiError("must supply 'username' and 'password'", 401)
 
     user = User.check_credentials(username, password)
     if not user:
@@ -160,7 +162,10 @@ def reset(hash):
     if user:
         if not user.is_active:
             raise ApiError('user not active', 403)
-        user.reset_password(password)
+        try:
+            user.reset_password(password)
+        except ValueError as e:
+            raise ApiError(str(e), 400)
 
         auth_audit_trail.send(current_app._get_current_object(), event='basic-auth-password-reset',
                               message='user password reset successful', user=user.email, customers=[], scopes=[],
