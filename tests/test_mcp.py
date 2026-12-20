@@ -892,6 +892,24 @@ async def test_config_resource():
     mock.get.assert_called_once_with('/config')
 
 
+# --- Update tools ---
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('tool, arguments, path, body', [
+    ('update_user', {'user_id': 'usr123', 'name': 'Bob', 'roles': ['user']}, '/user/usr123', {'name': 'Bob', 'roles': ['user']}),
+    ('update_group', {'group_id': 'grp123', 'text': 'on-call'}, '/group/grp123', {'text': 'on-call'}),
+    ('update_blackout', {'blackout_id': 'blk123', 'end_time': '2026-01-01T00:00:00Z', 'service': []}, '/blackout/blk123',
+     {'endTime': '2026-01-01T00:00:00Z', 'service': []}),
+])
+async def test_update_tools_send_named_fields(tool, arguments, path, body):
+    from alerta.mcp import server
+    mock = _make_mock_client()
+    with _patch_get_client(mock):
+        await server.mcp.call_tool(tool, arguments)
+
+    mock.put.assert_called_once_with(path, json=body)
+
+
 # --- Path IDs ---
 
 @pytest.mark.asyncio

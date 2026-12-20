@@ -70,14 +70,47 @@ async def create_blackout(
 
 
 @mcp.tool()
-async def update_blackout(blackout_id: str, **kwargs) -> dict:
-    """Update an existing blackout.
+async def update_blackout(
+    blackout_id: str,
+    environment: str | None = None,
+    service: list[str] | None = None,
+    resource: str | None = None,
+    event: str | None = None,
+    group: str | None = None,
+    tags: list[str] | None = None,
+    start_time: str | None = None,
+    end_time: str | None = None,
+    duration: int | None = None,
+    text: str | None = None,
+) -> dict:
+    """Update an existing blackout. Only the fields given are changed.
 
     Args:
         blackout_id: The blackout ID
-        **kwargs: Fields to update (environment, service, resource, event, group, tags, startTime, endTime, duration, text)
+        environment: Environment to blackout
+        service: List of services to blackout
+        resource: Resource to blackout
+        event: Event to blackout
+        group: Group to blackout
+        tags: Tags to match for blackout
+        start_time: Start time (ISO 8601 format)
+        end_time: End time (ISO 8601 format)
+        duration: Duration in seconds
+        text: Description of the blackout reason
     """
-    return await get_client().put(f'/blackout/{quote_id(blackout_id)}', json=kwargs)
+    body = {k: v for k, v in {
+        'environment': environment,
+        'service': service,
+        'resource': resource,
+        'event': event,
+        'group': group,
+        'tags': tags,
+        'startTime': start_time,
+        'endTime': end_time,
+        'duration': duration,
+        'text': text,
+    }.items() if v is not None}
+    return await get_client().put(f'/blackout/{quote_id(blackout_id)}', json=body)
 
 
 @mcp.tool()

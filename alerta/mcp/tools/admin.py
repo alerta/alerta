@@ -54,14 +54,38 @@ async def create_user(
 
 
 @mcp.tool()
-async def update_user(user_id: str, **kwargs) -> dict:
-    """Update a user (requires admin:users scope).
+async def update_user(
+    user_id: str,
+    name: str | None = None,
+    email: str | None = None,
+    password: str | None = None,
+    roles: list[str] | None = None,
+    text: str | None = None,
+    status: str | None = None,
+    attributes: dict | None = None,
+) -> dict:
+    """Update a user (requires admin:users scope). Only the fields given are changed.
 
     Args:
         user_id: The user ID
-        **kwargs: Fields to update (name, email, password, roles, text, status, attributes)
+        name: User's display name
+        email: User's email address
+        password: New password
+        roles: List of roles, replacing the current ones
+        text: Description
+        status: User status: active, inactive
+        attributes: Custom key-value attributes, replacing the current ones
     """
-    return await get_client().put(f'/user/{quote_id(user_id)}', json=kwargs)
+    body = {k: v for k, v in {
+        'name': name,
+        'email': email,
+        'password': password,
+        'roles': roles,
+        'text': text,
+        'status': status,
+        'attributes': attributes,
+    }.items() if v is not None}
+    return await get_client().put(f'/user/{quote_id(user_id)}', json=body)
 
 
 @mcp.tool()
@@ -105,14 +129,16 @@ async def create_group(name: str, text: str = '') -> dict:
 
 
 @mcp.tool()
-async def update_group(group_id: str, **kwargs) -> dict:
-    """Update a group.
+async def update_group(group_id: str, name: str | None = None, text: str | None = None) -> dict:
+    """Update a group. Only the fields given are changed.
 
     Args:
         group_id: The group ID
-        **kwargs: Fields to update (name, text)
+        name: Group name
+        text: Description
     """
-    return await get_client().put(f'/group/{quote_id(group_id)}', json=kwargs)
+    body = {k: v for k, v in {'name': name, 'text': text}.items() if v is not None}
+    return await get_client().put(f'/group/{quote_id(group_id)}', json=body)
 
 
 @mcp.tool()
