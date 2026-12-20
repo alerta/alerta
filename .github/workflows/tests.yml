@@ -44,7 +44,7 @@ jobs:
           pip install flake8 pytest
           pip install -r requirements.txt
           pip install -r requirements-dev.txt
-          pip install .
+          pip install .[mcp]
       - name: Test with pytest
         id: test
         env:
@@ -92,7 +92,7 @@ jobs:
           pip install flake8 pytest
           pip install -r requirements.txt
           pip install -r requirements-dev.txt
-          pip install .
+          pip install .[mcp]
       - name: Test with pytest
         id: test
         env:
@@ -131,7 +131,7 @@ jobs:
           pip install flake8 pytest
           pip install -r requirements.txt
           pip install -r requirements-dev.txt
-          pip install .
+          pip install .[mcp]
       - name: Test with pytest
         id: test
         env:
@@ -170,7 +170,7 @@ jobs:
           pip install flake8 pytest
           pip install -r requirements.txt
           pip install -r requirements-dev.txt
-          pip install .
+          pip install .[mcp]
       - name: Test with pytest
         id: test
         env:
