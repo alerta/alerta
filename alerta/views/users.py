@@ -186,7 +186,10 @@ def update_user(user_id):
                 raise ApiError("Requested scope '{}' not in existing scopes: {}".format(
                     want_scope, ','.join(g.scopes)), 403)
 
-    updated = user.update(**request.json)
+    try:
+        updated = user.update(**request.json)
+    except ValueError as e:
+        raise ApiError(str(e), 400)
 
     admin_audit_trail.send(current_app._get_current_object(), event='user-updated', message='', user=g.login,
                            customers=g.customers, scopes=g.scopes, resource_id=user.id, type='user', request=request)
@@ -224,7 +227,10 @@ def update_me():
         if user_by_email and user_by_email.id != user.id:
             raise ApiError('user with that email already exists', 409)
 
-    updated = user.update(**request.json)
+    try:
+        updated = user.update(**request.json)
+    except ValueError as e:
+        raise ApiError(str(e), 400)
 
     write_audit_trail.send(current_app._get_current_object(), event='user-me-updated', message='', user=g.login,
                            customers=g.customers, scopes=g.scopes, resource_id=user.id, type='user', request=request)
