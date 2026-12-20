@@ -762,7 +762,7 @@ async def test_add_user_to_group():
         from alerta.mcp.tools.admin import add_user_to_group
         await add_user_to_group('grp123', 'user456')
 
-    mock.put.assert_called_once_with('/group/grp123/user/user456')
+    mock.put.assert_called_once_with('/group/grp123/user/user456', json={})
 
 
 @pytest.mark.asyncio

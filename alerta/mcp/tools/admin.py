@@ -159,7 +159,7 @@ async def add_user_to_group(group_id: str, user_id: str) -> dict:
         group_id: The group ID
         user_id: The user ID to add
     """
-    return await get_client().put(f'/group/{quote_id(group_id)}/user/{quote_id(user_id)}')
+    return await get_client().put(f'/group/{quote_id(group_id)}/user/{quote_id(user_id)}', json={})
 
 
 @mcp.tool()
