@@ -560,12 +560,12 @@ class Backend(Database):
             group = query.group[0]
 
         select = """
-            SELECT {group}, COUNT(1) as count, SUM(duplicate_count) AS duplicate_count,
+            SELECT "{group}", COUNT(1) as count, SUM(duplicate_count) AS duplicate_count,
                    array_agg(DISTINCT environment) AS environments, array_agg(DISTINCT svc) AS services,
                    array_agg(DISTINCT ARRAY[id, resource]) AS resources
               FROM alerts, UNNEST (service) svc
              WHERE {where}
-          GROUP BY {group}
+          GROUP BY "{group}"
           ORDER BY count DESC
         """.format(where=query.where, group=group)
         return [
@@ -586,12 +586,12 @@ class Backend(Database):
             group = query.group[0]
         select = """
             WITH topn AS (SELECT * FROM alerts WHERE {where})
-            SELECT topn.{group}, COUNT(1) as count, SUM(duplicate_count) AS duplicate_count,
+            SELECT topn."{group}", COUNT(1) as count, SUM(duplicate_count) AS duplicate_count,
                    array_agg(DISTINCT environment) AS environments, array_agg(DISTINCT svc) AS services,
                    array_agg(DISTINCT ARRAY[topn.id, resource]) AS resources
               FROM topn, UNNEST (service) svc, UNNEST (history) hist
              WHERE hist.type='severity'
-          GROUP BY topn.{group}
+          GROUP BY topn."{group}"
           ORDER BY count DESC
         """.format(where=query.where, group=group)
         return [
@@ -612,13 +612,13 @@ class Backend(Database):
             group = query.group[0]
         select = """
             WITH topn AS (SELECT * FROM alerts WHERE {where})
-            SELECT topn.{group}, COUNT(1) as count, SUM(duplicate_count) AS duplicate_count,
+            SELECT topn."{group}", COUNT(1) as count, SUM(duplicate_count) AS duplicate_count,
                    SUM(last_receive_time - create_time) as life_time,
                    array_agg(DISTINCT environment) AS environments, array_agg(DISTINCT svc) AS services,
                    array_agg(DISTINCT ARRAY[topn.id, resource]) AS resources
               FROM topn, UNNEST (service) svc, UNNEST (history) hist
              WHERE hist.type='severity'
-          GROUP BY topn.{group}
+          GROUP BY topn."{group}"
           ORDER BY life_time DESC
         """.format(where=query.where, group=group)
         return [
@@ -643,13 +643,14 @@ class Backend(Database):
         # Extend information from given environments
         query = query or Query()
 
-        environments_filter = f"""AND environment in ({', '.join(f"'{e.environment}'" for e in environments)})""" if environments else ''
+        qvars = dict(query.vars, environments=[e.environment for e in environments])
+        environments_filter = 'AND environment=ANY(%(environments)s)' if environments else ''
         select = f"""
             SELECT environment, severity, status, count(1) FROM alerts
             WHERE {query.where} {environments_filter}
             GROUP BY environment, CUBE(severity, status)
         """
-        result = self._fetchall(select, query.vars, limit=1000)
+        result = self._fetchall(select, qvars, limit=1000)
 
         severity_count = defaultdict(list)
         status_count = defaultdict(list)

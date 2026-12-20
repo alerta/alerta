@@ -131,8 +131,8 @@ class SearchTestCase(unittest.TestCase):
             query = qb.alerts.from_params(search_params)
 
         if self.app.config['DATABASE_URL'].startswith('postgres'):
-            self.assertIn('AND attributes @> %(attr_country_code)s', query.where)
-            self.assertEqual(query.vars, {'attr_country_code': {'country_code': 'US'}})
+            self.assertIn('AND attributes @> %(attr_0)s', query.where)
+            self.assertEqual(query.vars, {'attr_0': {'country_code': 'US'}})
         else:
             self.assertEqual(query.where, {'attributes.country_code': 'US'})
 
