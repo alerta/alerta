@@ -129,7 +129,7 @@ def permission(scope=None):
 
             if credentials:
                 try:
-                    username, password = base64.b64decode(credentials).decode('utf-8').split(':')
+                    username, password = base64.b64decode(credentials).decode('utf-8').split(':', 1)
                 except Exception as e:
                     raise BasicAuthError('Invalid credentials', 400, errors=[str(e)])
 
