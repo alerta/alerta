@@ -1,3 +1,15 @@
+## v9.1.3 (2026-12-20)
+
+### Fix
+
+- return every tag from /alerts/tags (#2074)
+- **mongodb**: close the request's own client, not the shared one (#2077)
+- no double slash in absolute URLs when the base URL ends in a slash (#2096)
+
+### Perf
+
+- **postgres**: enable autocommit to remove idle-in-transaction on the ingest path (#2065)
+
 ## v9.1.2 (2026-12-20)
 
 ### BREAKING CHANGE
