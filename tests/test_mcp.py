@@ -965,3 +965,26 @@ async def test_lifespan_keeps_client_open_until_last_session_ends():
         assert not client.client.is_closed
         assert server.get_client() is client
     assert client.client.is_closed
+
+
+@pytest.mark.parametrize('argv, transport', [
+    ([], 'stdio'),
+    (['stdio'], 'stdio'),
+    (['http'], 'streamable-http'),
+])
+def test_main_selects_transport(argv, transport):
+    from alerta.mcp import server
+    with patch('sys.argv', ['alerta-mcp'] + argv), patch.object(server.mcp, 'run') as run:
+        server.main()
+
+    run.assert_called_once_with(transport=transport)
+
+
+def test_main_help_does_not_start_server():
+    from alerta.mcp import server
+    with patch('sys.argv', ['alerta-mcp', '--help']), patch.object(server.mcp, 'run') as run:
+        with pytest.raises(SystemExit) as e:
+            server.main()
+
+    assert e.value.code == 0
+    run.assert_not_called()

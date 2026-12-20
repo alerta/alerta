@@ -1,4 +1,4 @@
-import sys
+import argparse
 from contextlib import asynccontextmanager
 
 from alerta.mcp.client import AlertaClient
@@ -42,8 +42,16 @@ from alerta.mcp.tools import (admin, alerts, blackouts,  # noqa: E402, F401
 
 
 def main():
-    transport = sys.argv[1] if len(sys.argv) > 1 else 'stdio'
-    if transport == 'http':
+    parser = argparse.ArgumentParser(
+        prog='alerta-mcp',
+        description='MCP server for the Alerta API.',
+        epilog='Set ALERTA_API_URL (default http://localhost:8080) and ALERTA_API_KEY. '
+               'The http transport listens on 127.0.0.1:8000 and does not authenticate clients.',
+    )
+    parser.add_argument('transport', nargs='?', choices=['stdio', 'http'], default='stdio',
+                        help='stdio (default) or streamable HTTP')
+    args = parser.parse_args()
+    if args.transport == 'http':
         mcp.run(transport='streamable-http')
     else:
         mcp.run(transport='stdio')
