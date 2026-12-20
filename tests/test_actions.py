@@ -1,5 +1,7 @@
 import json
+import sys
 import unittest
+from unittest.mock import patch
 from uuid import uuid4
 
 from alerta.app import alarm_model, create_app, db, plugins
@@ -242,3 +244,19 @@ class ActionsTestCase(unittest.TestCase):
         response = self.client.get('/alert/' + alert_id)
         data = json.loads(response.data.decode('utf-8'))
         self.assertEqual(data['alert']['status'], 'open')
+
+    def test_bulk_action_without_celery(self):
+
+        # create alert
+        response = self.client.post('/alert', data=json.dumps(self.major_alert), headers=self.headers)
+        self.assertEqual(response.status_code, 201)
+
+        with patch.dict(sys.modules, {'alerta.tasks': None}):
+            response = self.client.put('/_bulk/alerts/action?resource=' + self.resource,
+                                       data=json.dumps({'action': 'ack'}), headers=self.headers)
+            self.assertEqual(response.status_code, 501, response.data)
+            data = json.loads(response.data.decode('utf-8'))
+            self.assertIn('Celery', data['message'])
+
+            response = self.client.get('/_bulk/task/' + str(uuid4()))
+            self.assertEqual(response.status_code, 501, response.data)

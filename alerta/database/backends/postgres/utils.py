@@ -25,7 +25,7 @@ EXCLUDE_FROM_QUERY = [
 class QueryBuilder:
 
     @staticmethod
-    def sort_by_columns(params, valid_params):
+    def sort_by_columns(params, valid_params, qvars):
 
         sort = list()
         if params.get('sort-by', None):
@@ -44,7 +44,9 @@ class QueryBuilder:
                 _, column, direction = valid_params[sort_by]
                 direction = 'ASC' if direction * reverse == 1 else 'DESC'
                 if attribute:
-                    sort.append(f"attributes->'{attribute}' {direction}")
+                    name = f'sort_attr_{len(sort)}'
+                    qvars[name] = attribute
+                    sort.append(f'attributes->%({name})s {direction}')
                 else:
                     sort.append(f'{column} {direction}')
         else:
@@ -67,9 +69,10 @@ class QueryBuilder:
                 query.append('AND {0} && %({0})s'.format(column))
                 qvars[column] = value
             elif field.startswith('attributes.'):
-                column = field.replace('attributes.', '')
-                query.append(f'AND attributes @> %(attr_{column})s')
-                qvars['attr_' + column] = {column: value[0]}
+                attribute = field.replace('attributes.', '')
+                name = f'attr_{len(qvars)}'
+                query.append(f'AND attributes @> %({name})s')
+                qvars[name] = {attribute: value[0]}
             elif len(value) == 1:
                 value = value[0]
                 if field.endswith('!'):
@@ -138,6 +141,11 @@ class Alerts(QueryBuilder):
         'updateTime': ('update_time', 'update_time', -1),
     }
 
+    GROUP_BY = [
+        'resource', 'event', 'environment', 'severity', 'correlate', 'status', 'service',
+        'group', 'value', 'text', 'tags', 'origin', 'type', 'customer'
+    ]
+
     @staticmethod
     def from_params(params: MultiDict, customers=None, query_time=None):
 
@@ -192,8 +200,11 @@ class Alerts(QueryBuilder):
 
         # filter, sort-by, group-by
         query, qvars = QueryBuilder.filter_query(params, Alerts.VALID_PARAMS, query, qvars)
-        sort = QueryBuilder.sort_by_columns(params, Alerts.VALID_PARAMS)
+        sort = QueryBuilder.sort_by_columns(params, Alerts.VALID_PARAMS, qvars)
         group = params.getlist('group-by')
+        for g in group:
+            if g not in Alerts.GROUP_BY:
+                raise ApiError(f"Grouping by '{g}' field not supported.", 400)
 
         return Query(where='\n'.join(query), vars=qvars, sort=','.join(sort), group=group)
 
@@ -263,7 +274,7 @@ class Blackouts(QueryBuilder):
 
         # filter, sort-by
         query, qvars = QueryBuilder.filter_query(params, Blackouts.VALID_PARAMS, query, qvars)
-        sort = QueryBuilder.sort_by_columns(params, Blackouts.VALID_PARAMS)
+        sort = QueryBuilder.sort_by_columns(params, Blackouts.VALID_PARAMS, qvars)
 
         return Query(where='\n'.join(query), vars=qvars, sort=','.join(sort), group='')
 
@@ -304,7 +315,7 @@ class Heartbeats(QueryBuilder):
 
         # filter, sort-by
         query, qvars = QueryBuilder.filter_query(params, Heartbeats.VALID_PARAMS, query, qvars)
-        sort = QueryBuilder.sort_by_columns(params, Heartbeats.VALID_PARAMS)
+        sort = QueryBuilder.sort_by_columns(params, Heartbeats.VALID_PARAMS, qvars)
 
         return Query(where='\n'.join(query), vars=qvars, sort=','.join(sort), group='')
 
@@ -352,7 +363,7 @@ class ApiKeys(QueryBuilder):
 
         # filter, sort-by
         query, qvars = QueryBuilder.filter_query(params, ApiKeys.VALID_PARAMS, query, qvars)
-        sort = QueryBuilder.sort_by_columns(params, ApiKeys.VALID_PARAMS)
+        sort = QueryBuilder.sort_by_columns(params, ApiKeys.VALID_PARAMS, qvars)
 
         return Query(where='\n'.join(query), vars=qvars, sort=','.join(sort), group='')
 
@@ -386,7 +397,7 @@ class Users(QueryBuilder):
 
         # filter, sort-by
         query, qvars = QueryBuilder.filter_query(params, Users.VALID_PARAMS, query, qvars)
-        sort = QueryBuilder.sort_by_columns(params, Users.VALID_PARAMS)
+        sort = QueryBuilder.sort_by_columns(params, Users.VALID_PARAMS, qvars)
 
         return Query(where='\n'.join(query), vars=qvars, sort=','.join(sort), group='')
 
@@ -410,7 +421,7 @@ class Groups(QueryBuilder):
 
         # filter, sort-by
         query, qvars = QueryBuilder.filter_query(params, Groups.VALID_PARAMS, query, qvars)
-        sort = QueryBuilder.sort_by_columns(params, Groups.VALID_PARAMS)
+        sort = QueryBuilder.sort_by_columns(params, Groups.VALID_PARAMS, qvars)
 
         return Query(where='\n'.join(query), vars=qvars, sort=','.join(sort), group='')
 
@@ -434,7 +445,7 @@ class Permissions(QueryBuilder):
 
         # filter, sort-by
         query, qvars = QueryBuilder.filter_query(params, Permissions.VALID_PARAMS, query, qvars)
-        sort = QueryBuilder.sort_by_columns(params, Permissions.VALID_PARAMS)
+        sort = QueryBuilder.sort_by_columns(params, Permissions.VALID_PARAMS, qvars)
 
         return Query(where='\n'.join(query), vars=qvars, sort=','.join(sort), group='')
 
@@ -457,6 +468,6 @@ class Customers(QueryBuilder):
 
         # filter, sort-by
         query, qvars = QueryBuilder.filter_query(params, Customers.VALID_PARAMS, query, qvars)
-        sort = QueryBuilder.sort_by_columns(params, Customers.VALID_PARAMS)
+        sort = QueryBuilder.sort_by_columns(params, Customers.VALID_PARAMS, qvars)
 
         return Query(where='\n'.join(query), vars=qvars, sort=','.join(sort), group='')

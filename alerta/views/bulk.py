@@ -15,13 +15,21 @@ from alerta.views.alerts import (attrs_timer, delete_timer, status_timer,
 from . import api
 
 
+def get_action_alerts_task():
+    try:
+        from alerta.tasks import action_alerts
+    except ImportError:
+        raise ApiError('bulk actions require Celery: install celery and set CELERY_BROKER_URL and CELERY_RESULT_BACKEND', 501)
+    return action_alerts
+
+
 @api.route('/_bulk/task/<task_id>', methods=['OPTIONS', 'GET'])
 @cross_origin()
 @permission(Scope.read_alerts)
 @timer(status_timer)
 @jsonp
 def task_status(task_id):
-    from alerta.tasks import action_alerts
+    action_alerts = get_action_alerts_task()
     task = action_alerts.AsyncResult(task_id)
 
     return jsonify(status=task.status.lower(), id=task.id)
@@ -40,7 +48,7 @@ def bulk_set_status():
     if not status:
         raise ApiError("must supply 'status' as json data", 400)
 
-    query = qb.alerts.from_params(request.args)
+    query = qb.alerts.from_params(request.args, customers=g.customers)
     alerts = Alert.find_all(query)
 
     if not alerts:
@@ -73,7 +81,7 @@ def bulk_set_status():
 @timer(status_timer)
 @jsonp
 def bulk_action_alert():
-    from alerta.tasks import action_alerts
+    action_alerts = get_action_alerts_task()
 
     action = request.json.get('action', None)
     text = request.json.get('text', 'bulk status update')
@@ -82,7 +90,7 @@ def bulk_action_alert():
     if not action:
         raise ApiError("must supply 'action' as json data", 400)
 
-    query = qb.alerts.from_params(request.args)
+    query = qb.alerts.from_params(request.args, customers=g.customers)
     alerts = [alert.id for alert in Alert.find_all(query)]
 
     if not alerts:
@@ -102,7 +110,7 @@ def bulk_tag_alert():
     if not request.json.get('tags', None):
         raise ApiError("must supply 'tags' as json list")
 
-    query = qb.alerts.from_params(request.args)
+    query = qb.alerts.from_params(request.args, customers=g.customers)
     updated = Alert.tag_find_all(query, tags=request.json['tags'])
 
     return jsonify(status='ok', updated=updated, count=len(updated))
@@ -117,7 +125,7 @@ def bulk_untag_alert():
     if not request.json.get('tags', None):
         raise ApiError("must supply 'tags' as json list")
 
-    query = qb.alerts.from_params(request.args)
+    query = qb.alerts.from_params(request.args, customers=g.customers)
     updated = Alert.untag_find_all(query, tags=request.json['tags'])
 
     return jsonify(status='ok', updated=updated, count=len(updated))
@@ -132,7 +140,7 @@ def bulk_update_attributes():
     if not request.json.get('attributes', None):
         raise ApiError("must supply 'attributes' as json data", 400)
 
-    query = qb.alerts.from_params(request.args)
+    query = qb.alerts.from_params(request.args, customers=g.customers)
     updated = Alert.update_attributes_find_all(query, request.json['attributes'])
 
     return jsonify(status='ok', updated=updated, count=len(updated))
@@ -140,11 +148,11 @@ def bulk_update_attributes():
 
 @api.route('/_bulk/alerts', methods=['OPTIONS', 'DELETE'])
 @cross_origin()
-@permission(Scope.write_alerts)
+@permission(Scope.delete_alerts)
 @timer(delete_timer)
 @jsonp
 def bulk_delete_alert():
-    query = qb.alerts.from_params(request.args)
+    query = qb.alerts.from_params(request.args, customers=g.customers)
     deleted = Alert.delete_find_all(query)
 
     return jsonify(status='ok', deleted=deleted, count=len(deleted))

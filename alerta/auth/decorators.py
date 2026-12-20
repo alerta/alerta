@@ -107,7 +107,8 @@ def permission(scope=None):
                             user = User(name=username, login=username, password='', email='', roles=roles, text='Proxy user')
                             user = user.create()
                         except Exception as e:
-                            ApiError(str(e), 500)
+                            current_app.logger.exception(e)
+                            raise ApiError('create user failed', 500)
                     else:
                         raise ApiError('user auto-signup is disabled', 403)
 
@@ -162,15 +163,12 @@ def permission(scope=None):
 
             # auth required for admin/write, but readonly is allowed
             if current_app.config['AUTH_REQUIRED'] and current_app.config['ALLOW_READONLY']:
-                g.user_id = None
-                g.login = None
-                g.customers = []
-                g.scopes = current_app.config['READONLY_SCOPES']
-                return f(*args, **kwargs)
-
-            # Google App Engine Cron Service
-            if request.headers.get('X-Appengine-Cron', False) and request.headers.get('X-Forwarded-For', '') == '0.1.0.1':
-                return f(*args, **kwargs)
+                if Permission.is_in_scope(scope, have_scopes=current_app.config['READONLY_SCOPES']):
+                    g.user_id = None
+                    g.login = None
+                    g.customers = []
+                    g.scopes = current_app.config['READONLY_SCOPES']
+                    return f(*args, **kwargs)
 
             raise ApiError('Missing authorization API Key or Bearer Token', 401)
 

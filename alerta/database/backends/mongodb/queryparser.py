@@ -1,10 +1,19 @@
 import json
+import re
 
 from pyparsing import (Forward, Group, Keyword, Literal, Optional,
                        ParseException, ParserElement, QuotedString, Regex,
                        Suppress, Word, infixNotation, opAssoc, printables)
 
 ParserElement.enablePackrat()
+
+
+def _json(obj):
+    return json.dumps(obj, ensure_ascii=False)
+
+
+def _match(field, value, operator='$regex'):
+    return _json({field: {operator: value, '$options': 'i'}})
 
 
 class UnaryOperation:
@@ -63,29 +72,27 @@ class SearchTerm:
         if 'singleterm' in self.tokens:
             tokens_fieldname = self.tokens.fieldname.replace('_.', 'attributes.')
             if self.tokens.fieldname == '_exists_':
-                return f'{{"attributes.{self.tokens.singleterm}": {{"$exists": true}}}}'
+                return _json({f'attributes.{self.tokens.singleterm}': {'$exists': True}})
             else:
                 if self.tokens.field[0] == '__default_field__':
-                    return f"{{\"__default_field__\": {{\"__default_operator__\": \"{self.tokens.singleterm}\", \"$options\": \"i\"}}}}"
+                    return _match('__default_field__', self.tokens.singleterm, '__default_operator__')
                 else:
-                    return f'{{"{tokens_fieldname}": {{"$regex": "{self.tokens.singleterm}", "$options": "i"}}}}'
+                    return _match(tokens_fieldname, self.tokens.singleterm)
         if 'phrase' in self.tokens:
             tokens_field0 = self.tokens.field[0].replace('_.', 'attributes.')
             if tokens_field0 == '__default_field__':
-                return f"{{\"__default_field__\": {{\"__default_operator__\": \"{self.tokens.phrase}\", \"$options\": \"i\"}}}}"
+                return _match('__default_field__', self.tokens.phrase, '__default_operator__')
             else:
-                return f'{{"{tokens_field0}": {{"$regex": "\\\\b{self.tokens.phrase}\\\\b", "$options": "i"}}}}'
+                return _match(tokens_field0, f'\\b{self.tokens.phrase}\\b')
         if 'wildcard' in self.tokens:
-            return f'{{"{self.tokens.field[0]}": {{"$regex": "\\\\b{self.tokens.wildcard}\\\\b", "$options": "i"}}}}'
+            return _match(self.tokens.field[0], f'\\b{self.tokens.wildcard}\\b')
         if 'regex' in self.tokens:
-            return f'{{"{self.tokens.field[0]}": {{"$regex": "{self.tokens.regex}", "$options": "i"}}}}'
+            return _match(self.tokens.field[0], self.tokens.regex)
 
         def range_term(field, operator, range):
             if field in ['duplicateCount', 'timeout']:
                 range = int(range)
-            else:
-                range = f'"{range}"'
-            return f'{{"{field}": {{"{operator}": {range}}}}}'
+            return _json({field: {operator: range}})
 
         if 'range' in self.tokens:
             if self.tokens.range[0].lowerbound == '*':
@@ -197,6 +204,10 @@ class QueryParser:
     def parse(self, query, default_field=None, default_operator=None):
         default_field = default_field or QueryParser.DEFAULT_FIELD
         default_operator = default_operator or QueryParser.DEFAULT_OPERATOR
+        if not re.fullmatch(r'[A-Za-z_][A-Za-z0-9_.]*', default_field):
+            raise ParseException(default_field, msg='Invalid default field')
+        if default_operator != QueryParser.DEFAULT_OPERATOR:
+            raise ParseException(default_operator, msg='Invalid default operator')
 
         return repr(query_expr.parseString(query)[0])\
             .replace('__default_field__', default_field)\

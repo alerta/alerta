@@ -14,33 +14,50 @@ jobs:
     name: Build & Push
     runs-on: ubuntu-latest
 
+    permissions:
+      contents: read
+      packages: write
+
     env:
       REPOSITORY_URL: ghcr.io
       IMAGE_NAME: ${{ github.repository_owner }}/alerta-api
 
     steps:
       - uses: actions/checkout@v4
-      - name: Build Image
-        id: docker-build
-        run: >-
-          docker build
-          --build-arg BUILD_DATE=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
-          --build-arg BUILD_NUMBER=$BUILD_NUMBER
-          --build-arg RELEASE=$(cat VERSION)
-          --build-arg VERSION=${{ github.sha }}
-          -t $IMAGE_NAME
-          -t $REPOSITORY_URL/$IMAGE_NAME:$(cat VERSION)
-          -t $REPOSITORY_URL/$IMAGE_NAME:$(git rev-parse --short HEAD)
-          -t $REPOSITORY_URL/$IMAGE_NAME:latest .
+      - name: Image Metadata
+        id: meta
+        run: |
+          echo "build-date=$(date -u +"%Y-%m-%dT%H:%M:%SZ")" >> "$GITHUB_OUTPUT"
+          echo "release=$(cat VERSION)" >> "$GITHUB_OUTPUT"
+          echo "short-sha=$(git rev-parse --short HEAD)" >> "$GITHUB_OUTPUT"
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@v3
+        with:
+          platforms: arm64
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
       - name: Docker Login
-        uses: docker/login-action@v2
+        uses: docker/login-action@v3
         with:
           registry: ${{ env.REPOSITORY_URL }}
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      - name: Publish Image
-        id: docker-push
-        run: docker push --all-tags $REPOSITORY_URL/$IMAGE_NAME
+      - name: Build & Publish Image
+        id: docker-build-push
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: true
+          build-args: |
+            BUILD_DATE=${{ steps.meta.outputs.build-date }}
+            BUILD_NUMBER=${{ env.BUILD_NUMBER }}
+            RELEASE=${{ steps.meta.outputs.release }}
+            VERSION=${{ github.sha }}
+          tags: |
+            ${{ env.REPOSITORY_URL }}/${{ env.IMAGE_NAME }}:${{ steps.meta.outputs.release }}
+            ${{ env.REPOSITORY_URL }}/${{ env.IMAGE_NAME }}:${{ steps.meta.outputs.short-sha }}
+            ${{ env.REPOSITORY_URL }}/${{ env.IMAGE_NAME }}:latest
 
       - uses: act10ns/slack@v2
         with:

@@ -1,3 +1,5 @@
+from datetime import datetime, timedelta
+
 from flask import current_app, g, jsonify, request
 from flask_cors import cross_origin
 
@@ -9,10 +11,21 @@ from alerta.models.key import ApiKey
 from alerta.models.permission import Permission
 from alerta.utils.api import assign_customer
 from alerta.utils.audit import admin_audit_trail, write_audit_trail
+from alerta.utils.format import DateTime
 from alerta.utils.paging import Page
 from alerta.utils.response import jsonp
 
 from . import api
+
+
+def is_key_admin() -> bool:
+    return not current_app.config['AUTH_REQUIRED'] or Scope.admin in g.scopes or Scope.admin_keys in g.scopes
+
+
+def capped_expire_time(expire_time: datetime) -> datetime:
+    if is_key_admin():
+        return expire_time
+    return min(expire_time, datetime.utcnow() + timedelta(days=current_app.config['API_KEY_EXPIRE_DAYS']))
 
 
 @api.route('/key', methods=['OPTIONS', 'POST'])
@@ -31,6 +44,7 @@ def create_key():
         key.user = g.login
 
     key.customer = assign_customer(wanted=key.customer, permission=Scope.admin_keys)
+    key.expire_time = capped_expire_time(key.expire_time)
 
     if not key.user:
         raise ApiError("An API key must be associated with a 'user'. Retry with user credentials.", 400)
@@ -131,8 +145,21 @@ def update_key(key):
     if not key:
         raise ApiError('not found', 404)
 
-    update = request.json
-    update['customer'] = assign_customer(wanted=update.get('customer'), permission=Scope.admin_keys)
+    update = {k: v for k, v in request.json.items() if k in ('user', 'scopes', 'text', 'expireTime', 'customer') and (v is not None or k == 'customer')}
+    if update.get('user') in (None, key.user):
+        update.pop('user', None)
+    elif not is_key_admin():
+        raise ApiError('not allowed to change the user of an API key', 403)
+    if 'expireTime' in update:
+        try:
+            expire_time = DateTime.parse(update['expireTime'])
+        except ValueError as e:
+            raise ApiError(str(e), 400)
+        if not expire_time:
+            raise ApiError("'expireTime' must be a date string", 400)
+        update['expireTime'] = capped_expire_time(expire_time)
+    if 'customer' in update:
+        update['customer'] = assign_customer(wanted=update['customer'], permission=Scope.admin_keys)
 
     for want_scope in update.get('scopes', []):
         if not Permission.is_in_scope(want_scope, have_scopes=g.scopes):
@@ -142,7 +169,7 @@ def update_key(key):
     admin_audit_trail.send(current_app._get_current_object(), event='apikey-updated', message='', user=g.login,
                            customers=g.customers, scopes=g.scopes, resource_id=key.id, type='apikey', request=request)
 
-    updated = key.update(**request.json)
+    updated = key.update(**update)
     if updated:
         return jsonify(status='ok', key=updated.serialize)
     else:

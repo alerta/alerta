@@ -50,7 +50,7 @@ def create_blackout():
 @permission(Scope.read_blackouts)
 @jsonp
 def get_blackout(blackout_id):
-    blackout = Blackout.find_by_id(blackout_id)
+    blackout = Blackout.find_by_id(blackout_id, g.customers)
 
     if blackout:
         return jsonify(status='ok', total=1, blackout=blackout.serialize)
@@ -99,19 +99,14 @@ def update_blackout(blackout_id):
     if not request.json:
         raise ApiError('nothing to change', 400)
 
-    if not current_app.config['AUTH_REQUIRED']:
-        blackout = Blackout.find_by_id(blackout_id)
-    elif Scope.admin in g.scopes or Scope.admin_blackouts in g.scopes:
-        blackout = Blackout.find_by_id(blackout_id)
-    else:
-        blackout = Blackout.find_by_id(blackout_id, g.customers)
-
+    blackout = Blackout.find_by_id(blackout_id, g.customers)
     if not blackout:
         raise ApiError('not found', 404)
 
     update = request.json
     update['user'] = g.login
-    update['customer'] = assign_customer(wanted=update.get('customer'), permission=Scope.admin_blackouts)
+    if 'customer' in update:
+        update['customer'] = assign_customer(wanted=update['customer'], permission=Scope.admin_blackouts)
 
     write_audit_trail.send(current_app._get_current_object(), event='blackout-updated', message='', user=g.login,
                            customers=g.customers, scopes=g.scopes, resource_id=blackout.id, type='blackout',
@@ -129,8 +124,7 @@ def update_blackout(blackout_id):
 @permission(Scope.write_blackouts)
 @jsonp
 def delete_blackout(blackout_id):
-    customer = g.get('customer', None)
-    blackout = Blackout.find_by_id(blackout_id, customer)
+    blackout = Blackout.find_by_id(blackout_id, g.customers)
 
     if not blackout:
         raise ApiError('not found', 404)

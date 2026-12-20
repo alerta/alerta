@@ -679,7 +679,7 @@ def update_note(alert_id, note_id):
 
     note = Note.find_by_id(note_id)
 
-    if not note:
+    if not note or note.alert != alert.id:
         raise ApiError('not found', 404)
 
     update = request.json
@@ -711,7 +711,7 @@ def delete_note(alert_id, note_id):
 
     note = Note.find_by_id(note_id)
 
-    if not note:
+    if not note or note.alert != alert.id:
         raise ApiError('note not found', 404)
 
     write_audit_trail.send(current_app._get_current_object(), event='alert-note-deleted', message='', user=g.login,

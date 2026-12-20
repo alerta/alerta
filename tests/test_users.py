@@ -1,5 +1,6 @@
 import json
 import unittest
+from unittest.mock import patch
 
 from alerta.app import create_app, db
 from alerta.models.enums import Scope
@@ -265,3 +266,36 @@ class UsersTestCase(unittest.TestCase):
         self.assertEqual(data['user']['roles'], ['user'])  # not escalated
         self.assertEqual(data['user']['status'], 'active')  # unchanged
         self.assertEqual(data['user']['email_verified'], False)  # unchanged
+
+    def test_create_user_failure(self):
+
+        payload = {
+            'name': 'John Doe',
+            'email': 'john@doe.com',
+            'password': 'p8ssw0rd',
+            'roles': ['operator'],
+            'text': 'devops user'
+        }
+
+        with patch('alerta.models.user.User.create', side_effect=Exception('database unavailable')):
+            response = self.client.post('/user', data=json.dumps(payload), headers=self.headers)
+        self.assertEqual(response.status_code, 500, response.data)
+        data = json.loads(response.data.decode('utf-8'))
+        self.assertEqual(data['status'], 'error')
+        self.assertNotIn('user', data)
+
+    def test_signup_user_failure(self):
+
+        payload = {
+            'name': 'Jane Doe',
+            'email': 'jane@doe.com',
+            'password': 'p8ssw0rd',
+            'text': 'sign-up user'
+        }
+
+        with patch('alerta.models.user.User.create', side_effect=Exception('database unavailable')):
+            response = self.client.post('/auth/signup', data=json.dumps(payload), content_type='application/json')
+        self.assertEqual(response.status_code, 500, response.data)
+        data = json.loads(response.data.decode('utf-8'))
+        self.assertEqual(data['status'], 'error')
+        self.assertNotIn('token', data)

@@ -1,3 +1,5 @@
+import re
+
 from pyparsing import (Forward, Group, Keyword, Literal, Optional,
                        ParseException, ParserElement, QuotedString, Regex,
                        Suppress, Word, infixNotation, opAssoc, printables)
@@ -283,6 +285,8 @@ class QueryParser:
 
     def parse(self, query, default_field=None):
         default_field = default_field or QueryParser.DEFAULT_FIELD
+        if not re.fullmatch(r'[A-Za-z_][A-Za-z0-9_]*', default_field):
+            raise ParseException(default_field, msg='Invalid default field')
         params = {}
         parsed = query_expr.parseString(query)[0]
         sql = parsed.to_sql(params)

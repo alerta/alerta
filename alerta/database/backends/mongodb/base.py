@@ -1,3 +1,4 @@
+import re
 from collections import defaultdict
 from datetime import datetime, timedelta
 
@@ -98,7 +99,7 @@ class Backend(Database):
         return True
 
     def close(self, db):
-        self.client.close()
+        db.client.close()
 
     def destroy(self):
         db = self.connect()
@@ -376,7 +377,7 @@ class Backend(Database):
 
     def get_alert(self, id, customers=None):
         if len(id) == 8:
-            query = {'$or': [{'_id': {'$regex': '^' + id}}, {'lastReceiveId': {'$regex': '^' + id}}]}
+            query = {'$or': [{'_id': {'$regex': '^' + re.escape(id)}}, {'lastReceiveId': {'$regex': '^' + re.escape(id)}}]}
         else:
             query = {'$or': [{'_id': id}, {'lastReceiveId': id}]}
 
@@ -454,14 +455,14 @@ class Backend(Database):
     def tag_alerts(self, query=None, tags=None):
         query = query or Query()
         updated = list(self.get_db().alerts.find(query.where, projection={'_id': 1}))
-        response = self.get_db().alerts.update(query.where, {'$addToSet': {'tags': {'$each': tags}}})
-        return updated if response['n'] else []
+        response = self.get_db().alerts.update_many(query.where, {'$addToSet': {'tags': {'$each': tags}}})
+        return updated if response.matched_count > 0 else []
 
     def untag_alerts(self, query=None, tags=None):
         query = query or Query()
         updated = list(self.get_db().alerts.find(query.where, projection={'_id': 1}))
-        response = self.get_db().alerts.update(query.where, {'$pullAll': {'tags': tags}})
-        return updated if response['n'] else []
+        response = self.get_db().alerts.update_many(query.where, {'$pullAll': {'tags': tags}})
+        return updated if response.matched_count > 0 else []
 
     def update_attributes_by_query(self, query=None, attributes=None):
         query = query or Query()
@@ -480,8 +481,8 @@ class Backend(Database):
     def delete_alerts(self, query=None):
         query = query or Query()
         deleted = list(self.get_db().alerts.find(query.where, projection={'_id': 1}))
-        response = self.get_db().alerts.remove(query.where)
-        return deleted if response['n'] else []
+        response = self.get_db().alerts.delete_many(query.where)
+        return deleted if response.deleted_count > 0 else []
 
     # SEARCH & HISTORY
 
@@ -917,15 +918,17 @@ class Backend(Database):
 
     # ALERT TAGS
 
-    def get_alert_tags(self, query=None, topn=1000):
+    def get_alert_tags(self, query=None, topn=None):
         query = query or Query()
         pipeline = [
             {'$match': query.where},
             {'$unwind': '$tags'},
             {'$project': {'environment': 1, 'tags': 1}},
-            {'$limit': topn},
-            {'$group': {'_id': {'environment': '$environment', 'tag': '$tags'}, 'count': {'$sum': 1}}}
+            {'$group': {'_id': {'environment': '$environment', 'tag': '$tags'}, 'count': {'$sum': 1}}},
+            {'$sort': {'count': -1, '_id.environment': 1, '_id.tag': 1}}
         ]
+        if topn is not None:
+            pipeline.append({'$limit': topn})
         responses = self.get_db().alerts.aggregate(pipeline)
 
         tags = list()
@@ -1048,7 +1051,7 @@ class Backend(Database):
 
     def get_heartbeat(self, id, customers=None):
         if len(id) == 8:
-            query = {'_id': {'$regex': '^' + id}}
+            query = {'_id': {'$regex': '^' + re.escape(id)}}
         else:
             query = {'_id': id}
 

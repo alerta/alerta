@@ -25,6 +25,7 @@ class Config:
 
         config['DEBUG'] = get_config('DEBUG', default=True, type=bool, config=config)
         config['BASE_URL'] = get_config('BASE_URL', default='', type=str, config=config)
+        config['DASHBOARD_URL'] = get_config('DASHBOARD_URL', default='', type=str, config=config)
         config['USE_PROXYFIX'] = get_config('USE_PROXYFIX', default=False, type=bool, config=config)
         config['SECRET_KEY'] = get_config('SECRET_KEY', default='', type=str, config=config)
 

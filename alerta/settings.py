@@ -11,6 +11,7 @@ from typing import Any, Dict, List, Tuple  # noqa
 DEBUG = False
 
 BASE_URL = ''
+DASHBOARD_URL = ''  # web UI address used in e-mailed links eg. https://alerta.example.com
 USE_PROXYFIX = False
 SECRET_KEY = 'changeme'
 
