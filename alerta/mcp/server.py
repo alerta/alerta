@@ -4,15 +4,21 @@ from contextlib import asynccontextmanager
 from alerta.mcp.client import AlertaClient
 from alerta.mcp.compat import FastMCP
 
+_client: AlertaClient | None = None
+_sessions = 0
+
 
 @asynccontextmanager
 async def lifespan(server: FastMCP):
-    client = AlertaClient()
-    server._alerta_client = client
+    global _client, _sessions
+    _sessions += 1
     try:
         yield
     finally:
-        await client.close()
+        _sessions -= 1
+        if _sessions == 0 and _client is not None:
+            await _client.close()
+            _client = None
 
 
 mcp = FastMCP(
@@ -23,7 +29,10 @@ mcp = FastMCP(
 
 
 def get_client() -> AlertaClient:
-    return mcp._alerta_client
+    global _client
+    if _client is None:
+        _client = AlertaClient()
+    return _client
 
 
 from alerta.mcp import resources  # noqa: E402, F401

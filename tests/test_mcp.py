@@ -839,3 +839,16 @@ async def test_config_resource():
 
     assert json.loads(result)['status'] == 'ok'
     mock.get.assert_called_once_with('/config')
+
+
+# --- Server ---
+
+@pytest.mark.asyncio
+async def test_lifespan_keeps_client_open_until_last_session_ends():
+    from alerta.mcp import server
+    async with server.lifespan(server.mcp):
+        async with server.lifespan(server.mcp):
+            client = server.get_client()
+        assert not client.client.is_closed
+        assert server.get_client() is client
+    assert client.client.is_closed
