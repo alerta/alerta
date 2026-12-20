@@ -1,3 +1,33 @@
+## v9.2.0 (2026-12-20)
+
+### Feat
+
+- **mcp**: add an MCP server, `alerta-mcp`, for LLMs and MCP clients (#2053). Install with `pip install 'alerta-server[mcp]'` and set `ALERTA_ENDPOINT` and `ALERTA_API_KEY`. It runs over stdio, and its tools only read unless `ALERTA_MCP_ALLOW` is set to `write`, or to `admin` for users, groups, customers, permissions and API keys (#2097).
+
+### Fix
+
+- reject empty passwords: `POST /user`, sign-up, user updates and password reset need a non-empty password, and login never accepts an empty one. Accounts that have an empty password must have one set by an admin before they can log in (#2098).
+
+Also includes the fixes released in v9.1.3 and v9.1.4.
+
+## v9.1.4 (2026-12-20)
+
+### Fix
+
+- **security**: users cannot change their own e-mail to an `ADMIN_USERS` address (GHSA-cm2h-6c2x-x5p3)
+
+## v9.1.3 (2026-12-20)
+
+### Fix
+
+- return every tag from /alerts/tags (#2074)
+- **mongodb**: close the request's own client, not the shared one (#2077)
+- no double slash in absolute URLs when the base URL ends in a slash (#2096)
+
+### Perf
+
+- **postgres**: enable autocommit to remove idle-in-transaction on the ingest path (#2065)
+
 ## v9.1.2 (2026-12-20)
 
 ### BREAKING CHANGE
