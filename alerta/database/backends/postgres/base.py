@@ -785,11 +785,11 @@ class Backend(Database):
         """
         return self._fetchone(select, query.vars).count
 
-    def is_blackout_period(self, alert):
+    def is_blackout_period(self, alert, at=None):
         select = """
             SELECT *
             FROM blackouts
-            WHERE start_time <= %(create_time)s AND end_time > %(create_time)s
+            WHERE start_time <= %(at)s AND end_time > %(at)s
               AND environment=%(environment)s
               AND (resource IS NULL OR resource=%(resource)s)
               AND (service IS NULL OR service='{}' OR service <@ %(service)s)
@@ -800,7 +800,7 @@ class Backend(Database):
         """
         if current_app.config['CUSTOMER_VIEWS']:
             select += ' AND (customer IS NULL OR customer=%(customer)s)'
-        if self._fetchone(select, vars(alert)):
+        if self._fetchone(select, {**vars(alert), 'at': at or alert.create_time}):
             return True
         return False
 
@@ -1537,6 +1537,14 @@ class Backend(Database):
           ORDER BY a.id, a.update_time DESC
         """.format(timeout=current_app.config['ACK_TIMEOUT'])
         return self._fetchall(select, {})
+
+    def get_alerts_by_status(self, status):
+        select = """
+            SELECT *
+              FROM alerts
+             WHERE status=%(status)s
+        """
+        return self._fetchall(select, {'status': status})
 
     # SQL HELPERS
 

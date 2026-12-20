@@ -293,6 +293,107 @@ class BlackoutsTestCase(unittest.TestCase):
         data = json.loads(response.data.decode('utf-8'))
         self.assertEqual(data['alert']['status'], 'closed')
 
+    def test_housekeeping_ends_blackout(self):
+
+        os.environ['NOTIFICATION_BLACKOUT'] = 'True'
+        plugins.plugins['blackout'] = Blackout()
+
+        self.headers = {
+            'Authorization': f'Key {self.admin_api_key.key}',
+            'Content-type': 'application/json'
+        }
+
+        # create and ack an alert before the blackout
+        response = self.client.post('/alert', data=json.dumps(self.warn_alert), headers=self.headers)
+        self.assertEqual(response.status_code, 201)
+        acked_id = json.loads(response.data.decode('utf-8'))['id']
+        response = self.client.put('/alert/' + acked_id + '/action', data=json.dumps({'action': 'ack'}), headers=self.headers)
+        self.assertEqual(response.status_code, 200)
+
+        blackout = {
+            'environment': 'Production',
+            'service': ['Network'],
+            'startTime': '2019-01-01T00:00:00.000Z',
+            'endTime': '2049-12-31T23:59:59.999Z'
+        }
+        response = self.client.post('/blackout', data=json.dumps(blackout), headers=self.headers)
+        self.assertEqual(response.status_code, 201)
+        blackout_id = json.loads(response.data.decode('utf-8'))['id']
+
+        # new alert => blackout
+        response = self.client.post('/alert', data=json.dumps(self.prod_alert), headers=self.headers)
+        self.assertEqual(response.status_code, 201)
+        data = json.loads(response.data.decode('utf-8'))
+        self.assertEqual(data['alert']['status'], 'blackout')
+        new_id = data['id']
+
+        # acked alert repeats => blackout
+        response = self.client.post('/alert', data=json.dumps(self.warn_alert), headers=self.headers)
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(json.loads(response.data.decode('utf-8'))['alert']['status'], 'blackout')
+
+        # blackout still active => no change
+        response = self.client.get('/management/housekeeping', headers=self.headers)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(json.loads(response.data.decode('utf-8'))['unblackout'], [])
+
+        # end the blackout
+        ended = {'endTime': DateTime.iso8601(datetime.utcnow() - timedelta(seconds=1))}
+        response = self.client.put('/blackout/' + blackout_id, data=json.dumps(ended), headers=self.headers)
+        self.assertEqual(response.status_code, 200)
+
+        response = self.client.get('/management/housekeeping', headers=self.headers)
+        self.assertEqual(response.status_code, 200)
+        self.assertCountEqual(json.loads(response.data.decode('utf-8'))['unblackout'], [new_id, acked_id])
+
+        response = self.client.get('/alert/' + new_id, headers=self.headers)
+        self.assertEqual(json.loads(response.data.decode('utf-8'))['alert']['status'], 'open')
+        response = self.client.get('/alert/' + acked_id, headers=self.headers)
+        self.assertEqual(json.loads(response.data.decode('utf-8'))['alert']['status'], 'ack')
+
+        # nothing left in blackout
+        response = self.client.get('/management/housekeeping', headers=self.headers)
+        self.assertEqual(json.loads(response.data.decode('utf-8'))['unblackout'], [])
+
+    def test_housekeeping_expires_blackout(self):
+
+        os.environ['NOTIFICATION_BLACKOUT'] = 'True'
+        plugins.plugins['blackout'] = Blackout()
+
+        self.headers = {
+            'Authorization': f'Key {self.admin_api_key.key}',
+            'Content-type': 'application/json'
+        }
+
+        blackout = {
+            'environment': 'Production',
+            'service': ['Network']
+        }
+        response = self.client.post('/blackout', data=json.dumps(blackout), headers=self.headers)
+        self.assertEqual(response.status_code, 201)
+        blackout_id = json.loads(response.data.decode('utf-8'))['id']
+
+        self.prod_alert['timeout'] = 1
+        response = self.client.post('/alert', data=json.dumps(self.prod_alert), headers=self.headers)
+        self.assertEqual(response.status_code, 201)
+        data = json.loads(response.data.decode('utf-8'))
+        self.assertEqual(data['alert']['status'], 'blackout')
+        alert_id = data['id']
+
+        response = self.client.delete('/blackout/' + blackout_id, headers=self.headers)
+        self.assertEqual(response.status_code, 200)
+        time.sleep(2)
+
+        # timed out and blackout ended => expired, not reopened
+        response = self.client.get('/management/housekeeping', headers=self.headers)
+        self.assertEqual(response.status_code, 200)
+        data = json.loads(response.data.decode('utf-8'))
+        self.assertEqual(data['expired'], [alert_id])
+        self.assertEqual(data['unblackout'], [])
+
+        response = self.client.get('/alert/' + alert_id, headers=self.headers)
+        self.assertEqual(json.loads(response.data.decode('utf-8'))['alert']['status'], 'expired')
+
     def test_previous_status(self):
 
         self.headers = {

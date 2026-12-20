@@ -796,6 +796,36 @@ class Isa182TestCase(unittest.TestCase):
         self.assertEqual(data['alert']['previousSeverity'], 'High')
         self.assertEqual(data['alert']['trendIndication'], 'lessSevere')
 
+    def test_housekeeping_returns_from_out_of_service(self):
+
+        plugins.plugins['blackout'] = NotificationBlackout()
+
+        blackout = {
+            'environment': 'Production',
+            'service': ['REACTORS']
+        }
+        response = self.client.post('/blackout', data=json.dumps(blackout), content_type='application/json')
+        self.assertEqual(response.status_code, 201)
+        blackout_id = json.loads(response.data.decode('utf-8'))['id']
+
+        # Blackout, Alarm Occurs -> Out-of-service (G)
+        response = self.client.post('/alert', data=json.dumps(self.high_alarm), content_type='application/json')
+        self.assertEqual(response.status_code, 201)
+        data = json.loads(response.data.decode('utf-8'))
+        self.assertEqual(data['alert']['status'], 'OOSRV')
+        alert_id = data['id']
+
+        response = self.client.delete('/blackout/' + blackout_id)
+        self.assertEqual(response.status_code, 200)
+
+        # Housekeeping, Out-of-service (G) -> Unack (B)
+        response = self.client.get('/management/housekeeping')
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(json.loads(response.data.decode('utf-8'))['unblackout'], [alert_id])
+
+        response = self.client.get('/alert/' + alert_id)
+        self.assertEqual(json.loads(response.data.decode('utf-8'))['alert']['status'], 'UNACK')
+
 
 class NotificationBlackout(PluginBase):
 

@@ -20,7 +20,9 @@ class AlarmModel(Base):
     Status = {}  # type: ignore
 
     DEFAULT_STATUS = None  # type: str
+    BLACKOUT_STATUS = None  # type: str
     DEFAULT_NORMAL_SEVERITY = None  # type: str
+    DEFAULT_INFORM_SEVERITY = None  # type: str
     DEFAULT_PREVIOUS_SEVERITY = None  # type: str
     NORMAL_SEVERITY_LEVEL = None  # type: str
 
