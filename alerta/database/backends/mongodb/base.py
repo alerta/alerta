@@ -990,10 +990,11 @@ class Backend(Database):
         query = query or Query()
         return self.get_db().blackouts.count_documents(query.where)
 
-    def is_blackout_period(self, alert):
+    def is_blackout_period(self, alert, at=None):
+        at = at or alert.create_time
         query = {
-            'startTime': {'$lte': alert.create_time},
-            'endTime': {'$gt': alert.create_time},
+            'startTime': {'$lte': at},
+            'endTime': {'$gt': at},
             'environment': alert.environment,
             '$or': [{'resource': None}, {'resource': alert.resource}],
         }
@@ -1681,3 +1682,6 @@ class Backend(Database):
             {'$match': {'isExpired': True, 'computedTimeout': {'$ne': 0}}}
         ]
         return self.get_db().alerts.aggregate(pipeline)
+
+    def get_alerts_by_status(self, status):
+        return self.get_db().alerts.find({'status': status})

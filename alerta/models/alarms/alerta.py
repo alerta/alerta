@@ -86,6 +86,7 @@ class StateMachine(AlarmModel):
         StateMachine.Status = STATUS_MAP
 
         StateMachine.DEFAULT_STATUS = Status.Open
+        StateMachine.BLACKOUT_STATUS = Status.Blackout
         StateMachine.DEFAULT_NORMAL_SEVERITY = app.config['DEFAULT_NORMAL_SEVERITY'] or DEFAULT_NORMAL_SEVERITY
         StateMachine.DEFAULT_INFORM_SEVERITY = app.config['DEFAULT_INFORM_SEVERITY'] or DEFAULT_INFORM_SEVERITY
         StateMachine.DEFAULT_PREVIOUS_SEVERITY = app.config['DEFAULT_PREVIOUS_SEVERITY'] or DEFAULT_PREVIOUS_SEVERITY
