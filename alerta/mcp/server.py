@@ -1,9 +1,8 @@
 import sys
 from contextlib import asynccontextmanager
 
-from mcp.server.fastmcp import FastMCP
-
 from alerta.mcp.client import AlertaClient
+from alerta.mcp.compat import FastMCP
 
 
 @asynccontextmanager

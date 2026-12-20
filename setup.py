@@ -42,7 +42,7 @@ setuptools.setup(
     extras_require={
         'mongodb': ['pymongo'],
         'postgres': ['psycopg2'],
-        'mcp': ['mcp>=1.0', 'httpx>=0.27']
+        'mcp': ['mcp>=1.30,!=2.0.*,!=2.1.*,<3', 'httpx>=0.27']
     },
     include_package_data=True,
     zip_safe=False,
