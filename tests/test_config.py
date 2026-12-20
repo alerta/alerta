@@ -60,3 +60,14 @@ class ConfigTestCase(unittest.TestCase):
             # self.assertEqual(self.app.config['ALLOWED_KEYCLOAK_ROLES'], self.allowed_keycloak_roles)
             self.assertEqual(self.app.config['ALLOWED_OIDC_ROLES'], self.allowed_keycloak_roles)
             self.assertEqual(self.app.config['CLIPBOARD_TEMPLATE'], self.clipboard_template)
+
+    def test_secret_key_required_with_auth(self):
+
+        with mod_env('SECRET_KEY'):
+            for secret_key in [None, '', 'changeme']:
+                with self.subTest(secret_key=secret_key):
+                    with self.assertRaisesRegex(RuntimeError, 'SECRET_KEY must be set'):
+                        create_app({'AUTH_REQUIRED': True, 'SECRET_KEY': secret_key})
+
+            create_app({'AUTH_REQUIRED': False})
+            create_app({'AUTH_REQUIRED': True, 'SECRET_KEY': 'not-the-default'})

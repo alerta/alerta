@@ -51,6 +51,10 @@ def create_app(config_override: Dict[str, Any] = None, environment: str = None) 
     config.init_app(app)
     app.config.update(config_override or {})
 
+    if app.config['AUTH_REQUIRED'] and app.config['SECRET_KEY'] in (None, '', 'changeme') and not app.config['TESTING']:
+        raise RuntimeError('SECRET_KEY must be set to a unique random value when AUTH_REQUIRED is True, '
+                           'eg. python3 -c "import secrets; print(secrets.token_urlsafe(32))"')
+
     tracing.setup_tracing(app)
     logger.setup_logging(app)
 
