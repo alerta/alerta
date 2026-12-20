@@ -1,9 +1,9 @@
 from alerta.mcp.compat import ToolError
-from alerta.mcp.server import get_client, mcp
+from alerta.mcp.server import get_client, tool
 from alerta.mcp.utils import filter_params
 
 
-@mcp.tool()
+@tool('write')
 async def bulk_action_alerts(
     action: str,
     environment: str = '',
@@ -49,7 +49,7 @@ async def bulk_action_alerts(
     return await get_client().put('/_bulk/alerts/action', json=body, params=params)
 
 
-@mcp.tool()
+@tool('write')
 async def bulk_tag_alerts(
     tags: list[str],
     environment: str = '',
@@ -87,7 +87,7 @@ async def bulk_tag_alerts(
     return await get_client().put('/_bulk/alerts/tag', json={'tags': tags}, params=params)
 
 
-@mcp.tool()
+@tool('write')
 async def bulk_delete_alerts(
     environment: str = '',
     severity: str = '',

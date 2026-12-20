@@ -3,7 +3,7 @@ from typing import Any
 import httpx
 
 from alerta.mcp.compat import ToolError
-from alerta.mcp.config import ALERTA_API_KEY, ALERTA_API_URL
+from alerta.mcp.config import ALERTA_API_KEY, ALERTA_ENDPOINT
 
 
 class AlertaApiError(ToolError):
@@ -22,7 +22,7 @@ def _error_message(resp: httpx.Response) -> str:
 
 class AlertaClient:
 
-    def __init__(self, base_url: str = ALERTA_API_URL, api_key: str = ALERTA_API_KEY):
+    def __init__(self, base_url: str = ALERTA_ENDPOINT, api_key: str = ALERTA_API_KEY):
         headers = {}
         if api_key:
             headers['X-API-Key'] = api_key

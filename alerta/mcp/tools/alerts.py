@@ -1,8 +1,8 @@
-from alerta.mcp.server import get_client, mcp
+from alerta.mcp.server import get_client, tool
 from alerta.mcp.utils import filter_params, quote_id
 
 
-@mcp.tool()
+@tool('read')
 async def search_alerts(
     query: str = '',
     environment: str = '',
@@ -60,7 +60,7 @@ async def search_alerts(
     return await get_client().get('/alerts', params=params)
 
 
-@mcp.tool()
+@tool('read')
 async def get_alert(alert_id: str) -> dict:
     """Get a single alert by ID.
 
@@ -70,7 +70,7 @@ async def get_alert(alert_id: str) -> dict:
     return await get_client().get(f'/alert/{quote_id(alert_id)}')
 
 
-@mcp.tool()
+@tool('write')
 async def create_alert(
     resource: str,
     event: str,
@@ -141,7 +141,7 @@ async def create_alert(
     return result
 
 
-@mcp.tool()
+@tool('write')
 async def action_alert(
     alert_id: str,
     action: str,
@@ -165,7 +165,7 @@ async def action_alert(
     return await get_client().put(f'/alert/{quote_id(alert_id)}/action', json=body)
 
 
-@mcp.tool()
+@tool('write')
 async def tag_alert(alert_id: str, tags: list[str]) -> dict:
     """Add tags to an alert.
 
@@ -176,7 +176,7 @@ async def tag_alert(alert_id: str, tags: list[str]) -> dict:
     return await get_client().put(f'/alert/{quote_id(alert_id)}/tag', json={'tags': tags})
 
 
-@mcp.tool()
+@tool('write')
 async def untag_alert(alert_id: str, tags: list[str]) -> dict:
     """Remove tags from an alert.
 
@@ -187,7 +187,7 @@ async def untag_alert(alert_id: str, tags: list[str]) -> dict:
     return await get_client().put(f'/alert/{quote_id(alert_id)}/untag', json={'tags': tags})
 
 
-@mcp.tool()
+@tool('write')
 async def update_alert_attributes(alert_id: str, attributes: dict) -> dict:
     """Update custom key-value attributes on an alert.
 
@@ -198,7 +198,7 @@ async def update_alert_attributes(alert_id: str, attributes: dict) -> dict:
     return await get_client().put(f'/alert/{quote_id(alert_id)}/attributes', json={'attributes': attributes})
 
 
-@mcp.tool()
+@tool('write')
 async def add_alert_note(alert_id: str, text: str) -> dict:
     """Add an operator note to an alert.
 
@@ -209,7 +209,7 @@ async def add_alert_note(alert_id: str, text: str) -> dict:
     return await get_client().put(f'/alert/{quote_id(alert_id)}/note', json={'text': text})
 
 
-@mcp.tool()
+@tool('read')
 async def get_alert_notes(alert_id: str) -> dict:
     """List notes for an alert.
 
@@ -219,7 +219,7 @@ async def get_alert_notes(alert_id: str) -> dict:
     return await get_client().get(f'/alert/{quote_id(alert_id)}/notes')
 
 
-@mcp.tool()
+@tool('write')
 async def delete_alert(alert_id: str) -> dict:
     """Permanently delete an alert. This cannot be undone.
 
@@ -229,7 +229,7 @@ async def delete_alert(alert_id: str) -> dict:
     return await get_client().delete(f'/alert/{quote_id(alert_id)}')
 
 
-@mcp.tool()
+@tool('read')
 async def get_alert_history(
     environment: str = '',
     severity: str = '',
@@ -266,7 +266,7 @@ async def get_alert_history(
     return await get_client().get('/alerts/history', params=params)
 
 
-@mcp.tool()
+@tool('read')
 async def get_alert_counts(
     environment: str = '',
     severity: str = '',
@@ -296,7 +296,7 @@ async def get_alert_counts(
     return await get_client().get('/alerts/count', params=params)
 
 
-@mcp.tool()
+@tool('read')
 async def get_top_alerts(
     metric: str = 'count',
     environment: str = '',
@@ -335,19 +335,19 @@ async def get_top_alerts(
     return await get_client().get(f'/alerts/top10/{metric}', params=params)
 
 
-@mcp.tool()
+@tool('read')
 async def get_environments() -> dict:
     """List all known alert environments."""
     return await get_client().get('/environments')
 
 
-@mcp.tool()
+@tool('read')
 async def get_services() -> dict:
     """List all known alert services."""
     return await get_client().get('/services')
 
 
-@mcp.tool()
+@tool('read')
 async def get_alert_tags() -> dict:
     """List all tags currently in use across alerts."""
     return await get_client().get('/alerts/tags')

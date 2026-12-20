@@ -1,8 +1,8 @@
-from alerta.mcp.server import get_client, mcp
+from alerta.mcp.server import get_client, tool
 from alerta.mcp.utils import quote_id
 
 
-@mcp.tool()
+@tool('read')
 async def list_heartbeats(
     status: list[str] | None = None,
     page: int = 1,
@@ -26,7 +26,7 @@ async def list_heartbeats(
     return await get_client().get('/heartbeats', params=params)
 
 
-@mcp.tool()
+@tool('write')
 async def send_heartbeat(
     origin: str,
     tags: list[str] | None = None,
@@ -57,7 +57,7 @@ async def send_heartbeat(
     return result
 
 
-@mcp.tool()
+@tool('write')
 async def delete_heartbeat(heartbeat_id: str) -> dict:
     """Delete a heartbeat.
 
