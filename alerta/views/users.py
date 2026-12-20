@@ -216,6 +216,10 @@ def update_me():
         raise ApiError('not found', 404)
 
     if 'email' in request.json:
+        email = str(request.json['email'])
+        admin_users = {a.lower() for a in current_app.config['ADMIN_USERS']}
+        if email != user.email and email.lower() in admin_users:
+            raise ApiError('not allowed to change email to an admin address', 403)
         user_by_email = User.find_by_email(email=request.json['email'])
         if user_by_email and user_by_email.id != user.id:
             raise ApiError('user with that email already exists', 409)

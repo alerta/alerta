@@ -267,6 +267,49 @@ class UsersTestCase(unittest.TestCase):
         self.assertEqual(data['user']['status'], 'active')  # unchanged
         self.assertEqual(data['user']['email_verified'], False)  # unchanged
 
+    def test_user_cannot_claim_admin_email(self):
+
+        payload = {
+            'name': 'Jane Doe',
+            'email': 'jane@doe.com',
+            'password': 'p8ssw0rd',
+            'roles': ['user']
+        }
+        response = self.client.post('/user', data=json.dumps(payload), headers=self.headers)
+        self.assertEqual(response.status_code, 201)
+        user_id = json.loads(response.data.decode('utf-8'))['id']
+
+        def login():
+            response = self.client.post('/auth/login', data=json.dumps({
+                'email': 'jane@doe.com',
+                'password': 'p8ssw0rd'
+            }), content_type='application/json')
+            self.assertEqual(response.status_code, 200)
+            token = json.loads(response.data.decode('utf-8'))['token']
+            return {'Authorization': 'Bearer ' + token, 'Content-type': 'application/json'}
+
+        user_headers = login()
+
+        # admin@alerta.io is in ADMIN_USERS but has no account
+        for email in ['admin@alerta.io', 'Admin@Alerta.io']:
+            response = self.client.put('/user/me', data=json.dumps({'email': email}), headers=user_headers)
+            self.assertEqual(response.status_code, 403)
+
+        response = self.client.get('/user/' + user_id, headers=self.headers)
+        data = json.loads(response.data.decode('utf-8'))
+        self.assertEqual(data['user']['email'], 'jane@doe.com')
+        self.assertEqual(data['user']['roles'], ['user'])
+
+        response = self.client.get('/users', headers=login())
+        self.assertEqual(response.status_code, 403)
+
+        # other addresses can still be changed
+        response = self.client.put('/user/me', data=json.dumps({'email': 'jane.doe@doe.com'}), headers=user_headers)
+        self.assertEqual(response.status_code, 200)
+        data = json.loads(response.data.decode('utf-8'))
+        self.assertEqual(data['user']['email'], 'jane.doe@doe.com')
+        self.assertEqual(data['user']['roles'], ['user'])
+
     def test_create_user_failure(self):
 
         payload = {
