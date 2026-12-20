@@ -8,7 +8,7 @@ import pytest
 httpx = pytest.importorskip('httpx')
 pytest.importorskip('mcp')
 
-from alerta.mcp.client import AlertaClient  # noqa: E402
+from alerta.mcp.client import AlertaApiError, AlertaClient  # noqa: E402
 from alerta.mcp.utils import filter_params  # noqa: E402
 
 
@@ -138,8 +138,30 @@ async def test_client_get_error_raises():
     client = AlertaClient(base_url='http://localhost:8080', api_key='key')
     client.client.get = AsyncMock(return_value=_mock_response(404, {'status': 'error', 'message': 'not found'}))
 
-    with pytest.raises(httpx.HTTPStatusError):
+    with pytest.raises(AlertaApiError, match='GET /alert/nonexistent returned 404: not found'):
         await client.get('/alert/nonexistent')
+
+
+@pytest.mark.asyncio
+async def test_client_connection_error_raises():
+    client = AlertaClient(base_url='http://localhost:8080', api_key='key')
+    client.client.get = AsyncMock(side_effect=httpx.ConnectError('All connection attempts failed'))
+
+    with pytest.raises(AlertaApiError, match='GET /alerts failed: All connection attempts failed'):
+        await client.get('/alerts')
+
+
+@pytest.mark.asyncio
+async def test_client_error_is_shown_to_mcp_client():
+    from alerta.mcp import server
+    client = AlertaClient(base_url='http://localhost:8080', api_key='secret-key')
+    client.client.get = AsyncMock(return_value=_mock_response(403, {'status': 'error', 'message': 'Missing required scope: read:alerts'}))
+    with patch.object(server, '_client', client):
+        with pytest.raises(Exception) as e:
+            await server.mcp.call_tool('get_environments', {})
+
+    assert 'Missing required scope: read:alerts' in str(e.value)
+    assert 'secret-key' not in str(e.value)
 
 
 @pytest.mark.asyncio

@@ -2,7 +2,22 @@ from typing import Any
 
 import httpx
 
+from alerta.mcp.compat import ToolError
 from alerta.mcp.config import ALERTA_API_KEY, ALERTA_API_URL
+
+
+class AlertaApiError(ToolError):
+    pass
+
+
+def _error_message(resp: httpx.Response) -> str:
+    try:
+        body = resp.json()
+    except ValueError:
+        body = None
+    if isinstance(body, dict) and body.get('message'):
+        return str(body['message'])
+    return resp.text[:200]
 
 
 class AlertaClient:
@@ -17,24 +32,32 @@ class AlertaClient:
             timeout=30.0,
         )
 
+    async def _send(self, method: str, path: str, **kwargs: Any) -> httpx.Response:
+        send = getattr(self.client, method)
+        try:
+            resp = await send(path, **kwargs)
+        except httpx.RequestError as e:
+            raise AlertaApiError(f'{method.upper()} {path} failed: {e}') from e
+        try:
+            resp.raise_for_status()
+        except httpx.HTTPStatusError as e:
+            raise AlertaApiError(f'{method.upper()} {path} returned {resp.status_code}: {_error_message(resp)}') from e
+        return resp
+
     async def get(self, path: str, params: dict | list | None = None) -> dict[str, Any]:
-        resp = await self.client.get(path, params=params)
-        resp.raise_for_status()
+        resp = await self._send('get', path, params=params)
         return resp.json()
 
     async def post(self, path: str, json: dict | None = None) -> tuple[dict[str, Any], int]:
-        resp = await self.client.post(path, json=json)
-        resp.raise_for_status()
+        resp = await self._send('post', path, json=json)
         return resp.json(), resp.status_code
 
     async def put(self, path: str, json: dict | None = None, params: dict | list | None = None) -> dict[str, Any]:
-        resp = await self.client.put(path, json=json, params=params)
-        resp.raise_for_status()
+        resp = await self._send('put', path, json=json, params=params)
         return resp.json()
 
     async def delete(self, path: str, params: dict | list | None = None) -> dict[str, Any]:
-        resp = await self.client.delete(path, params=params)
-        resp.raise_for_status()
+        resp = await self._send('delete', path, params=params)
         return resp.json()
 
     async def close(self):
