@@ -2,6 +2,7 @@
 """Generate random alerts for testing. Requires: pip install httpx"""
 
 import argparse
+import os
 import random
 import sys
 import time
@@ -107,8 +108,8 @@ def generate_alert():
 def main():
     parser = argparse.ArgumentParser(description='Generate random alerts for Alerta')
     parser.add_argument('-n', '--count', type=int, default=1000, help='Number of alerts (default: 1000)')
-    parser.add_argument('-u', '--url', default='http://localhost:8180', help='Alerta API URL')
-    parser.add_argument('-k', '--api-key', default='', help='API key')
+    parser.add_argument('-u', '--url', default=os.environ.get('ALERTA_API_URL', 'http://localhost:8080'), help='Alerta API URL (default: $ALERTA_API_URL)')
+    parser.add_argument('-k', '--api-key', default=os.environ.get('ALERTA_API_KEY', ''), help='API key (default: $ALERTA_API_KEY)')
     parser.add_argument('--batch', type=int, default=50, help='Batch size for progress reporting')
     args = parser.parse_args()
 
