@@ -2,7 +2,7 @@ import copy
 import json
 from typing import Any, Dict
 
-from flask import current_app
+from flask import current_app, g
 from werkzeug.datastructures import ImmutableMultiDict, MultiDict
 
 from alerta.app import alarm_model, qb
@@ -113,7 +113,7 @@ class GrafanaWebhook(WebhookBase):
 
         elif payload and payload['state'] == 'ok' and payload.get('ruleId'):
             try:
-                query = qb.alerts.from_params(MultiDict([('attributes.ruleId', str(payload['ruleId']))]))
+                query = qb.alerts.from_params(MultiDict([('attributes.ruleId', str(payload['ruleId']))]), customers=g.customers)
                 existingAlerts = Alert.find_all(query)
             except Exception as e:
                 raise ApiError(str(e), 500)

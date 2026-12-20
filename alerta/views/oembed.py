@@ -1,7 +1,8 @@
 from urllib.parse import parse_qs, urlparse
 
-from flask import current_app, jsonify, render_template, request
+from flask import current_app, g, jsonify, render_template, request
 from flask_cors import cross_origin
+from werkzeug.datastructures import MultiDict
 
 from alerta.app import db, qb
 from alerta.auth.decorators import permission
@@ -32,7 +33,7 @@ def oembed(format):
 
     if o.path.endswith('/alerts/count'):
         try:
-            query = qb.alerts.from_params(parse_qs(o.query))
+            query = qb.alerts.from_params(MultiDict(parse_qs(o.query)), customers=g.customers)
             severity_count = db.get_counts_by_severity(query)
         except Exception as e:
             current_app.logger.exception(e)

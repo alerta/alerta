@@ -40,7 +40,7 @@ def bulk_set_status():
     if not status:
         raise ApiError("must supply 'status' as json data", 400)
 
-    query = qb.alerts.from_params(request.args)
+    query = qb.alerts.from_params(request.args, customers=g.customers)
     alerts = Alert.find_all(query)
 
     if not alerts:
@@ -82,7 +82,7 @@ def bulk_action_alert():
     if not action:
         raise ApiError("must supply 'action' as json data", 400)
 
-    query = qb.alerts.from_params(request.args)
+    query = qb.alerts.from_params(request.args, customers=g.customers)
     alerts = [alert.id for alert in Alert.find_all(query)]
 
     if not alerts:
@@ -102,7 +102,7 @@ def bulk_tag_alert():
     if not request.json.get('tags', None):
         raise ApiError("must supply 'tags' as json list")
 
-    query = qb.alerts.from_params(request.args)
+    query = qb.alerts.from_params(request.args, customers=g.customers)
     updated = Alert.tag_find_all(query, tags=request.json['tags'])
 
     return jsonify(status='ok', updated=updated, count=len(updated))
@@ -117,7 +117,7 @@ def bulk_untag_alert():
     if not request.json.get('tags', None):
         raise ApiError("must supply 'tags' as json list")
 
-    query = qb.alerts.from_params(request.args)
+    query = qb.alerts.from_params(request.args, customers=g.customers)
     updated = Alert.untag_find_all(query, tags=request.json['tags'])
 
     return jsonify(status='ok', updated=updated, count=len(updated))
@@ -132,7 +132,7 @@ def bulk_update_attributes():
     if not request.json.get('attributes', None):
         raise ApiError("must supply 'attributes' as json data", 400)
 
-    query = qb.alerts.from_params(request.args)
+    query = qb.alerts.from_params(request.args, customers=g.customers)
     updated = Alert.update_attributes_find_all(query, request.json['attributes'])
 
     return jsonify(status='ok', updated=updated, count=len(updated))
@@ -140,11 +140,11 @@ def bulk_update_attributes():
 
 @api.route('/_bulk/alerts', methods=['OPTIONS', 'DELETE'])
 @cross_origin()
-@permission(Scope.write_alerts)
+@permission(Scope.delete_alerts)
 @timer(delete_timer)
 @jsonp
 def bulk_delete_alert():
-    query = qb.alerts.from_params(request.args)
+    query = qb.alerts.from_params(request.args, customers=g.customers)
     deleted = Alert.delete_find_all(query)
 
     return jsonify(status='ok', deleted=deleted, count=len(deleted))

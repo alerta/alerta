@@ -1,4 +1,5 @@
 import logging
+import re
 import threading
 import time
 from collections import defaultdict, namedtuple
@@ -296,7 +297,7 @@ class Backend(Database):
              WHERE (id ~* (%(id)s) OR last_receive_id ~* (%(id)s))
                AND {customer}
         """.format(customer='customer=ANY(%(customers)s)' if customers else '1=1')
-        return self._fetchone(select, {'id': '^' + id, 'customers': customers})
+        return self._fetchone(select, {'id': '^' + re.escape(id), 'customers': customers})
 
     # STATUS, TAGS, ATTRIBUTES
 
@@ -869,8 +870,9 @@ class Backend(Database):
               FROM heartbeats
              WHERE (id=%(id)s OR id LIKE %(like_id)s)
                AND {customer}
-        """.format(customer='customer=%(customers)s' if customers else '1=1')
-        return self._fetchone(select, {'id': id, 'like_id': id + '%', 'customers': customers})
+        """.format(customer='customer=ANY(%(customers)s)' if customers else '1=1')
+        like_id = id.replace('\\', '\\\\').replace('%', '\\%').replace('_', '\\_') + '%'
+        return self._fetchone(select, {'id': id, 'like_id': like_id, 'customers': customers})
 
     def get_heartbeats(self, query=None, page=None, page_size=None):
         query = query or Query()

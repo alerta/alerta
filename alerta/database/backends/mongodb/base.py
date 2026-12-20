@@ -1,3 +1,4 @@
+import re
 from collections import defaultdict
 from datetime import datetime, timedelta
 
@@ -376,7 +377,7 @@ class Backend(Database):
 
     def get_alert(self, id, customers=None):
         if len(id) == 8:
-            query = {'$or': [{'_id': {'$regex': '^' + id}}, {'lastReceiveId': {'$regex': '^' + id}}]}
+            query = {'$or': [{'_id': {'$regex': '^' + re.escape(id)}}, {'lastReceiveId': {'$regex': '^' + re.escape(id)}}]}
         else:
             query = {'$or': [{'_id': id}, {'lastReceiveId': id}]}
 
@@ -1048,7 +1049,7 @@ class Backend(Database):
 
     def get_heartbeat(self, id, customers=None):
         if len(id) == 8:
-            query = {'_id': {'$regex': '^' + id}}
+            query = {'_id': {'$regex': '^' + re.escape(id)}}
         else:
             query = {'_id': id}
 
