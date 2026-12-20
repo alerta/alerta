@@ -1,3 +1,4 @@
+from alerta.mcp.compat import ToolError
 from alerta.mcp.server import get_client, mcp
 from alerta.mcp.utils import filter_params
 
@@ -16,7 +17,7 @@ async def bulk_action_alerts(
     text: str = 'bulk action',
     timeout: int | None = None,
 ) -> dict:
-    """Perform an action on all alerts matching the filter criteria. Runs asynchronously.
+    """Perform an action on all alerts matching the filter criteria; with no filters, on every alert. Runs asynchronously and requires Celery on the server.
 
     Args:
         action: Action to perform: open, assign, ack, unack, shelve, unshelve, close
@@ -60,7 +61,7 @@ async def bulk_tag_alerts(
     resource: str = '',
     event: str = '',
 ) -> dict:
-    """Add tags to all alerts matching the filter criteria.
+    """Add tags to all alerts matching the filter criteria; with no filters, to every alert.
 
     Args:
         tags: Tags to add
@@ -97,7 +98,7 @@ async def bulk_delete_alerts(
     resource: str = '',
     event: str = '',
 ) -> dict:
-    """Delete all alerts matching the filter criteria.
+    """Permanently delete all alerts matching the filter criteria. This cannot be undone. At least one filter is required.
 
     Args:
         environment: Filter by environment
@@ -119,4 +120,6 @@ async def bulk_delete_alerts(
         resource=resource or None,
         event=event or None,
     )
+    if not params:
+        raise ToolError('bulk delete needs at least one filter')
     return await get_client().delete('/_bulk/alerts', params=params)

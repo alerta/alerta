@@ -626,6 +626,17 @@ async def test_bulk_delete_alerts():
     assert ('status', 'closed') in kwargs['params']
 
 
+@pytest.mark.asyncio
+async def test_bulk_delete_alerts_requires_filter():
+    mock = _make_mock_client()
+    with _patch_get_client(mock):
+        from alerta.mcp.tools.bulk import bulk_delete_alerts
+        with pytest.raises(ToolError):
+            await bulk_delete_alerts()
+
+    mock.delete.assert_not_called()
+
+
 # --- Management tools ---
 
 @pytest.mark.asyncio

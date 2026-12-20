@@ -221,7 +221,7 @@ async def get_alert_notes(alert_id: str) -> dict:
 
 @mcp.tool()
 async def delete_alert(alert_id: str) -> dict:
-    """Delete an alert.
+    """Permanently delete an alert. This cannot be undone.
 
     Args:
         alert_id: The alert ID
