@@ -15,13 +15,21 @@ from alerta.views.alerts import (attrs_timer, delete_timer, status_timer,
 from . import api
 
 
+def get_action_alerts_task():
+    try:
+        from alerta.tasks import action_alerts
+    except ImportError:
+        raise ApiError('bulk actions require Celery: install celery and set CELERY_BROKER_URL and CELERY_RESULT_BACKEND', 501)
+    return action_alerts
+
+
 @api.route('/_bulk/task/<task_id>', methods=['OPTIONS', 'GET'])
 @cross_origin()
 @permission(Scope.read_alerts)
 @timer(status_timer)
 @jsonp
 def task_status(task_id):
-    from alerta.tasks import action_alerts
+    action_alerts = get_action_alerts_task()
     task = action_alerts.AsyncResult(task_id)
 
     return jsonify(status=task.status.lower(), id=task.id)
@@ -73,7 +81,7 @@ def bulk_set_status():
 @timer(status_timer)
 @jsonp
 def bulk_action_alert():
-    from alerta.tasks import action_alerts
+    action_alerts = get_action_alerts_task()
 
     action = request.json.get('action', None)
     text = request.json.get('text', 'bulk status update')
