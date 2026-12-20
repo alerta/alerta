@@ -454,14 +454,14 @@ class Backend(Database):
     def tag_alerts(self, query=None, tags=None):
         query = query or Query()
         updated = list(self.get_db().alerts.find(query.where, projection={'_id': 1}))
-        response = self.get_db().alerts.update(query.where, {'$addToSet': {'tags': {'$each': tags}}})
-        return updated if response['n'] else []
+        response = self.get_db().alerts.update_many(query.where, {'$addToSet': {'tags': {'$each': tags}}})
+        return updated if response.matched_count > 0 else []
 
     def untag_alerts(self, query=None, tags=None):
         query = query or Query()
         updated = list(self.get_db().alerts.find(query.where, projection={'_id': 1}))
-        response = self.get_db().alerts.update(query.where, {'$pullAll': {'tags': tags}})
-        return updated if response['n'] else []
+        response = self.get_db().alerts.update_many(query.where, {'$pullAll': {'tags': tags}})
+        return updated if response.matched_count > 0 else []
 
     def update_attributes_by_query(self, query=None, attributes=None):
         query = query or Query()
@@ -480,8 +480,8 @@ class Backend(Database):
     def delete_alerts(self, query=None):
         query = query or Query()
         deleted = list(self.get_db().alerts.find(query.where, projection={'_id': 1}))
-        response = self.get_db().alerts.remove(query.where)
-        return deleted if response['n'] else []
+        response = self.get_db().alerts.delete_many(query.where)
+        return deleted if response.deleted_count > 0 else []
 
     # SEARCH & HISTORY
 
