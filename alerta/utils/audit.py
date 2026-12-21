@@ -83,8 +83,9 @@ class AuditTrail:
         def get_redacted_data(r):
             data = r.get_json(silent=True)
             if data and app.config['AUDIT_LOG_REDACT']:
-                if 'password' in data:
-                    data['password'] = '[REDACTED]'
+                for key in ('password', 'currentPassword'):
+                    if key in data:
+                        data[key] = '[REDACTED]'
             if app.config['AUDIT_LOG_JSON']:
                 return data
             return json.dumps(data)
