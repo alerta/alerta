@@ -34,7 +34,7 @@ to get something fixed is to send the fix.
 Requirements
 ------------
 
-Release 9 only supports Python 3.9 or higher.
+Requires Python 3.11 or higher. Release 9.2 and earlier support Python 3.9 and 3.10.
 
 The only mandatory dependency is MongoDB or PostgreSQL. Everything else is optional.
 
