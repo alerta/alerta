@@ -3,6 +3,8 @@ name: Release
 on:
   push:
     tags: [ 'v*' ]
+  pull_request:
+    branches: [ master ]
 
 env:
   SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
@@ -73,22 +75,28 @@ jobs:
         run: |
           python3 -m pip install --upgrade build
           python3 -m build
+      - name: Check package
+        id: check
+        run: |
+          python3 -m pip install --upgrade twine
+          python3 -m twine check dist/*
       - name: Publish to PyPI
         id: publish
+        if: github.event_name == 'push'
         env:
           TWINE_USERNAME: __token__
           TWINE_PASSWORD: ${{ secrets.PYPI_API_TOKEN }}
         run: |
-          python3 -m pip install --upgrade twine
-          python3 -m twine check dist/*
           python3 -m twine upload --verbose dist/*
 
       - uses: act10ns/slack@v2
+        if: github.event_name == 'push'
         with:
           status: ${{ job.status }}
           steps: ${{ toJson(steps) }}
 
       - name: Test Install
+        if: github.event_name == 'push'
         run: |
           python3 -m pip install --upgrade alerta-server
           python3 -m pip freeze
