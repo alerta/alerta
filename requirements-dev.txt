@@ -6,4 +6,4 @@ pytest-asyncio
 pytest-cov
 python-dotenv
 requests_mock
-setuptools>=70.0.0
+setuptools>=84.2.1
