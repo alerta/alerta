@@ -208,17 +208,29 @@ def update_me():
     if not request.json:
         raise ApiError('nothing to change', 400)
 
-    ALLOWED_SELF_UPDATE_FIELDS = {'name', 'email', 'password', 'text'}
+    ALLOWED_SELF_UPDATE_FIELDS = {'name', 'email', 'password', 'text', 'currentPassword'}
     disallowed = set(request.json.keys()) - ALLOWED_SELF_UPDATE_FIELDS
     if disallowed:
         raise ApiError(f'not allowed to update: {", ".join(sorted(disallowed))}', 400)
+
+    changes = {k: v for k, v in request.json.items() if k != 'currentPassword'}
+    if not changes:
+        raise ApiError('nothing to change', 400)
 
     user = User.find_by_id(g.user_id)
 
     if not user:
         raise ApiError('not found', 404)
 
-    if 'email' in request.json:
+    if 'password' in changes or ('email' in changes and changes['email'] != user.email):
+        current_password = request.json.get('currentPassword')
+        if not current_password:
+            raise ApiError('must supply currentPassword to change password or email', 400)
+        # 403, not 401: the web UI logs the user out on any 401
+        if not user.verify_password(current_password):
+            raise ApiError('current password is incorrect', 403)
+
+    if 'email' in changes:
         email = str(request.json['email'])
         admin_users = {a.lower() for a in current_app.config['ADMIN_USERS']}
         if email != user.email and email.lower() in admin_users:
@@ -228,7 +240,7 @@ def update_me():
             raise ApiError('user with that email already exists', 409)
 
     try:
-        updated = user.update(**request.json)
+        updated = user.update(**changes)
     except ValueError as e:
         raise ApiError(str(e), 400)
 

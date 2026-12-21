@@ -293,7 +293,7 @@ class UsersTestCase(unittest.TestCase):
 
         # admin@alerta.io is in ADMIN_USERS but has no account
         for email in ['admin@alerta.io', 'Admin@Alerta.io']:
-            response = self.client.put('/user/me', data=json.dumps({'email': email}), headers=user_headers)
+            response = self.client.put('/user/me', data=json.dumps({'email': email, 'currentPassword': 'p8ssw0rd'}), headers=user_headers)
             self.assertEqual(response.status_code, 403)
 
         response = self.client.get('/user/' + user_id, headers=self.headers)
@@ -305,7 +305,7 @@ class UsersTestCase(unittest.TestCase):
         self.assertEqual(response.status_code, 403)
 
         # other addresses can still be changed
-        response = self.client.put('/user/me', data=json.dumps({'email': 'jane.doe@doe.com'}), headers=user_headers)
+        response = self.client.put('/user/me', data=json.dumps({'email': 'jane.doe@doe.com', 'currentPassword': 'p8ssw0rd'}), headers=user_headers)
         self.assertEqual(response.status_code, 200)
         data = json.loads(response.data.decode('utf-8'))
         self.assertEqual(data['user']['email'], 'jane.doe@doe.com')
@@ -342,8 +342,9 @@ class UsersTestCase(unittest.TestCase):
         for password in (None, ''):
             response = self.client.put('/user/' + user_id, data=json.dumps({'password': password}), headers=self.headers)
             self.assertEqual(response.status_code, 400, response.data)
-            response = self.client.put('/user/me', data=json.dumps({'password': password}), headers=user_headers)
+            response = self.client.put('/user/me', data=json.dumps({'password': password, 'currentPassword': 'p8ssw0rd'}), headers=user_headers)
             self.assertEqual(response.status_code, 400, response.data)
+            self.assertIn('empty', json.loads(response.data.decode('utf-8'))['message'])
 
         with self.app.test_request_context('/'):
             from alerta.auth.utils import generate_email_token
@@ -358,6 +359,80 @@ class UsersTestCase(unittest.TestCase):
             'password': 'p8ssw0rd'
         }), content_type='application/json')
         self.assertEqual(response.status_code, 200)
+
+    def test_self_update_requires_current_password(self):
+
+        payload = {
+            'name': 'Jane Doe',
+            'email': 'jane@doe.com',
+            'password': 'p8ssw0rd',
+            'roles': ['user']
+        }
+        response = self.client.post('/user', data=json.dumps(payload), headers=self.headers)
+        self.assertEqual(response.status_code, 201)
+
+        def login(email, password):
+            return self.client.post('/auth/login', data=json.dumps({
+                'email': email,
+                'password': password
+            }), content_type='application/json')
+
+        response = login('jane@doe.com', 'p8ssw0rd')
+        self.assertEqual(response.status_code, 200)
+        user_headers = {
+            'Authorization': 'Bearer ' + json.loads(response.data.decode('utf-8'))['token'],
+            'Content-type': 'application/json'
+        }
+
+        def update_me(body):
+            return self.client.put('/user/me', data=json.dumps(body), headers=user_headers)
+
+        # password: missing or wrong current password
+        response = update_me({'password': 'n3wpassw0rd'})
+        self.assertEqual(response.status_code, 400, response.data)
+        response = update_me({'password': 'n3wpassw0rd', 'currentPassword': ''})
+        self.assertEqual(response.status_code, 400, response.data)
+        response = update_me({'password': 'n3wpassw0rd', 'currentPassword': 'wrong'})
+        self.assertEqual(response.status_code, 403, response.data)
+        self.assertEqual(login('jane@doe.com', 'p8ssw0rd').status_code, 200)
+
+        # email: missing or wrong current password
+        response = update_me({'email': 'jane.doe@doe.com'})
+        self.assertEqual(response.status_code, 400, response.data)
+        response = update_me({'email': 'jane.doe@doe.com', 'currentPassword': 'wrong'})
+        self.assertEqual(response.status_code, 403, response.data)
+
+        # no change to credentials: no current password needed
+        response = update_me({'name': 'Jane Smith', 'email': 'jane@doe.com', 'text': 'ops'})
+        self.assertEqual(response.status_code, 200, response.data)
+        response = update_me({'currentPassword': 'p8ssw0rd'})
+        self.assertEqual(response.status_code, 400, response.data)
+
+        # with the current password
+        response = update_me({'password': 'n3wpassw0rd', 'currentPassword': 'p8ssw0rd'})
+        self.assertEqual(response.status_code, 200, response.data)
+        self.assertEqual(login('jane@doe.com', 'p8ssw0rd').status_code, 401)
+        self.assertEqual(login('jane@doe.com', 'n3wpassw0rd').status_code, 200)
+
+        response = update_me({'email': 'jane.doe@doe.com', 'currentPassword': 'n3wpassw0rd'})
+        self.assertEqual(response.status_code, 200, response.data)
+        data = json.loads(response.data.decode('utf-8'))
+        self.assertEqual(data['user']['email'], 'jane.doe@doe.com')
+        self.assertEqual(data['user']['name'], 'Jane Smith')
+
+    def test_audit_log_redacts_passwords(self):
+
+        from flask import request
+
+        from alerta.utils.audit import AuditTrail
+
+        body = {'name': 'Jane', 'password': 'n3wpassw0rd', 'currentPassword': 'p8ssw0rd'}
+        with self.app.test_request_context('/user/me', method='PUT', json=body):
+            log = json.loads(AuditTrail._fmt(
+                self.app, 'write', 'user-me-updated', '', 'jane@doe.com', [], [], 'id', 'user', request=request
+            ))
+        data = json.loads(log['request']['data'])
+        self.assertEqual(data, {'name': 'Jane', 'password': '[REDACTED]', 'currentPassword': '[REDACTED]'})
 
     def test_login_with_empty_password_fails(self):
 
