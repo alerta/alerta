@@ -10,7 +10,7 @@ psycopg2==2.9.13
 PyJWT==2.15.1
 pymongo==4.20.3
 pyparsing==3.3.4
-python-dateutil==3.0.0
+python-dateutil==4.0.0
 pytz==2026.6
 PyYAML==6.0.5
 requests==2.34.2
