@@ -302,6 +302,9 @@ FWD_DESTINATIONS = [
 # Webhooks
 DEFAULT_ENVIRONMENT = 'Production'  # default environment used by webhooks, value must be in ALLOWED_ENVIRONMENTS
 
+# Prometheus webhook alert text is the first of these annotations that is set
+PROMETHEUS_TEXT_ANNOTATIONS = ['description', 'summary']
+
 # Grafana webhook keep legacy behavior by default
 GRAFANA_TAGS_AS_ATTRIBUTES = True
 GRAFANA_TAGS_AS_TAGS = False
