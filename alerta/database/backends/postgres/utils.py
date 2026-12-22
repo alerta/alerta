@@ -18,7 +18,7 @@ Query.__new__.__defaults__ = ('1=1', {}, '(select 1)', 'status')  # type: ignore
 
 EXCLUDE_FROM_QUERY = [
     '_', 'callback', 'token', 'api-key', 'q', 'q.df', 'id', 'from-date', 'to-date',
-    'sort-by', 'group-by', 'page', 'page-size', 'limit', 'show-raw-data', 'show-history'
+    'sort-by', 'group-by', 'page', 'page-size', 'limit', 'show-raw-data', 'show-history', 'search'
 ]
 
 
@@ -197,6 +197,19 @@ class Alerts(QueryBuilder):
         elif ids:
             query.append('AND (id ~* (%(regex_id)s) OR last_receive_id ~* (%(regex_id)s))')
             qvars['regex_id'] = '|'.join(['^' + i for i in ids])
+
+        # search: case-insensitive substring of any of these fields or an attribute value
+        if params.get('search', None):
+            query.append(
+                'AND (alerts.resource ILIKE %(search)s OR alerts.event ILIKE %(search)s'
+                ' OR alerts.environment ILIKE %(search)s OR array_to_string(alerts.service, chr(31)) ILIKE %(search)s'
+                ' OR alerts."group" ILIKE %(search)s OR alerts.value ILIKE %(search)s OR alerts.text ILIKE %(search)s'
+                ' OR alerts.origin ILIKE %(search)s OR alerts.type ILIKE %(search)s OR alerts.customer ILIKE %(search)s'
+                ' OR array_to_string(alerts.tags, chr(31)) ILIKE %(search)s'
+                ' OR EXISTS (SELECT 1 FROM jsonb_each_text(alerts.attributes) a WHERE a.value ILIKE %(search)s))'
+            )
+            escaped = params['search'].replace('\\', '\\\\').replace('%', '\\%').replace('_', '\\_')
+            qvars['search'] = f'%{escaped}%'
 
         # filter, sort-by, group-by
         query, qvars = QueryBuilder.filter_query(params, Alerts.VALID_PARAMS, query, qvars)
