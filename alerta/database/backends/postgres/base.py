@@ -223,6 +223,12 @@ class Backend(Database):
         """.format(window=window, customer='customer=%(customer)s' if alert.customer else 'customer IS NULL')
         return self._fetchone(select, vars(alert)).count > count
 
+    @staticmethod
+    def _duplicate_tags():
+        if current_app.config['TAGS_ON_DUPLICATE'] == 'replace':
+            return "tags=ARRAY(SELECT DISTINCT UNNEST(ARRAY(SELECT t FROM UNNEST(tags) t WHERE t LIKE 'watch:%%') || %(tags)s))"
+        return 'tags=ARRAY(SELECT DISTINCT UNNEST(tags || %(tags)s))'
+
     def dedup_alert(self, alert, history):
         """
         Update alert status, service, value, text, timeout and rawData, increment duplicate count and set
@@ -234,7 +240,7 @@ class Backend(Database):
                SET status=%(status)s, service=%(service)s, value=%(value)s, text=%(text)s,
                    timeout=%(timeout)s, raw_data=%(raw_data)s, repeat=%(repeat)s,
                    last_receive_id=%(last_receive_id)s, last_receive_time=%(last_receive_time)s,
-                   tags=ARRAY(SELECT DISTINCT UNNEST(tags || %(tags)s)), attributes=attributes || %(attributes)s,
+                   {tags}, attributes=attributes || %(attributes)s,
                    duplicate_count=duplicate_count + 1, {update_time}, history=(%(history)s || history)[1:{limit}]
              WHERE environment=%(environment)s
                AND resource=%(resource)s
@@ -243,6 +249,7 @@ class Backend(Database):
                AND {customer}
          RETURNING *
         """.format(
+            tags=self._duplicate_tags(),
             limit=current_app.config['HISTORY_LIMIT'],
             update_time='update_time=%(update_time)s' if alert.update_time else 'update_time=update_time',
             customer='customer=%(customer)s' if alert.customer else 'customer IS NULL'
@@ -257,7 +264,7 @@ class Backend(Database):
                    text=%(text)s, create_time=%(create_time)s, timeout=%(timeout)s, raw_data=%(raw_data)s,
                    duplicate_count=%(duplicate_count)s, repeat=%(repeat)s, previous_severity=%(previous_severity)s,
                    trend_indication=%(trend_indication)s, receive_time=%(receive_time)s, last_receive_id=%(last_receive_id)s,
-                   last_receive_time=%(last_receive_time)s, tags=ARRAY(SELECT DISTINCT UNNEST(tags || %(tags)s)),
+                   last_receive_time=%(last_receive_time)s, {tags},
                    attributes=attributes || %(attributes)s, {update_time}, history=(%(history)s || history)[1:{limit}]
              WHERE id = (
                 SELECT id FROM alerts
@@ -269,6 +276,7 @@ class Backend(Database):
              )
          RETURNING *
         """.format(
+            tags=self._duplicate_tags(),
             limit=current_app.config['HISTORY_LIMIT'],
             update_time='update_time=%(update_time)s' if alert.update_time else 'update_time=update_time',
             customer='customer=%(customer)s' if alert.customer else 'customer IS NULL',
