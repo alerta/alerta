@@ -145,6 +145,7 @@ class BuiltinsTestCase(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         data = json.loads(response.data.decode('utf-8'))
         self.assertEqual(data['alert']['attributes']['acked-by'], 'admin@alerta.io')
+        self.assertEqual(data['alert']['attributes']['ack-text'], 'ack the alert')
 
         # clear alert
         response = self.client.post('/alert', json=self.ok_alert, headers=self.headers)
@@ -161,6 +162,7 @@ class BuiltinsTestCase(unittest.TestCase):
         self.assertEqual(data['alert']['severity'], 'critical')
         self.assertEqual(data['alert']['status'], 'open')
         self.assertNotIn('acked-by', data['alert']['attributes'])
+        self.assertNotIn('ack-text', data['alert']['attributes'])
 
         # ack alert (again)
         payload = {
@@ -187,6 +189,32 @@ class BuiltinsTestCase(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         data = json.loads(response.data.decode('utf-8'))
         self.assertNotIn('acked-by', data['alert']['attributes'])
+        self.assertNotIn('ack-text', data['alert']['attributes'])
+
+    def test_ack_text_outlives_history_limit(self):
+        # alerta/alerta#2072
+        self.app.config['HISTORY_LIMIT'] = 5
+
+        response = self.client.post('/alert', json=dict(self.critical_alert, value='0'), headers=self.headers)
+        self.assertEqual(response.status_code, 201)
+        alert_id = json.loads(response.data.decode('utf-8'))['id']
+
+        response = self.client.put('/alert/' + alert_id + '/action', json={
+            'action': 'ack',
+            'text': 'disk replacement booked'
+        }, headers=self.headers)
+        self.assertEqual(response.status_code, 200)
+
+        for value in range(1, 11):
+            response = self.client.post('/alert', json=dict(self.critical_alert, value=str(value)), headers=self.headers)
+            self.assertEqual(response.status_code, 201)
+
+        response = self.client.get('/alert/' + alert_id, headers=self.headers)
+        alert = json.loads(response.data.decode('utf-8'))['alert']
+        self.assertEqual(alert['status'], 'ack')
+        self.assertNotIn('ack', [h['type'] for h in alert['history']])
+        self.assertEqual(alert['attributes']['ack-text'], 'disk replacement booked')
+        self.assertEqual(alert['attributes']['acked-by'], 'admin@alerta.io')
 
     def test_reject_counter_metric(self):
 
