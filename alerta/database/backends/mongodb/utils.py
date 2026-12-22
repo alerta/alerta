@@ -21,8 +21,10 @@ Query.__new__.__defaults__ = ({}, [('_id', 1)], 'status')  # type: ignore
 
 EXCLUDE_FROM_QUERY = [
     '_', 'callback', 'token', 'api-key', 'q', 'q.df', 'id', 'from-date', 'to-date',
-    'sort-by', 'group-by', 'page', 'page-size', 'limit', 'show-raw-data', 'show-history'
+    'sort-by', 'group-by', 'page', 'page-size', 'limit', 'show-raw-data', 'show-history', 'search'
 ]
+
+SEARCH_FIELDS = ['resource', 'event', 'environment', 'service', 'group', 'value', 'text', 'origin', 'type', 'customer', 'tags']
 
 
 class QueryBuilder:
@@ -187,6 +189,20 @@ class Alerts(QueryBuilder):
         query = QueryBuilder.filter_query(params, Alerts.VALID_PARAMS, query)
         sort = QueryBuilder.sort_by_columns(params, Alerts.VALID_PARAMS)
         group = params.getlist('group-by')
+
+        # search: case-insensitive substring of any of these fields or an attribute value
+        if params.get('search', None):
+            pattern = re.escape(params['search'])
+            in_attributes = {'$expr': {'$anyElementTrue': [{'$map': {
+                'input': {'$objectToArray': {'$ifNull': ['$attributes', {}]}},
+                'in': {'$regexMatch': {
+                    'input': {'$convert': {'input': '$$this.v', 'to': 'string', 'onError': '', 'onNull': ''}},
+                    'regex': pattern,
+                    'options': 'i'
+                }}
+            }}]}}
+            search_query = {'$or': [{f: {'$regex': pattern, '$options': 'i'}} for f in SEARCH_FIELDS] + [in_attributes]}
+            query = {'$and': [query, search_query]}
 
         if customer_query:
             query = {'$and': [customer_query, query]}
