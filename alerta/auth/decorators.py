@@ -22,6 +22,19 @@ if TYPE_CHECKING:
     from alerta.models.enums import Scope  # noqa
 
 
+def get_proxy_user(username: str, roles: 'List[str]') -> User:
+    user = User.find_by_username(username)
+    if user:
+        return user
+    if not current_app.config['AUTH_PROXY_AUTO_SIGNUP']:
+        raise ApiError('user auto-signup is disabled', 403)
+    try:
+        return User(name=username, login=username, password='', email=None, roles=roles, text='Proxy user').create()
+    except Exception as e:
+        current_app.logger.exception(e)
+        raise ApiError('create user failed', 500)
+
+
 def permission(scope=None):
     def decorated(f):
         @wraps(f)
@@ -99,22 +112,11 @@ def permission(scope=None):
                 username = request.headers[proxy_user_header]
                 roles = request.headers.get(proxy_roles_header, '').split(proxy_roles_header_sep)
 
-                user = User.find_by_username(username)
-
-                if not user:
-                    if current_app.config['AUTH_PROXY_AUTO_SIGNUP']:
-                        try:
-                            user = User(name=username, login=username, password='', email='', roles=roles, text='Proxy user')
-                            user = user.create()
-                        except Exception as e:
-                            current_app.logger.exception(e)
-                            raise ApiError('create user failed', 500)
-                    else:
-                        raise ApiError('user auto-signup is disabled', 403)
+                user = get_proxy_user(username, roles)
 
                 g.user_id = user.id
                 g.login = user.login
-                g.customers = get_customers(user.login, groups=user.get_groups())
+                g.customers = get_customers(user.login, groups=[group.name for group in user.get_groups()])
                 g.scopes = Permission.lookup(user.login, roles=roles)  # type: List[Scope]
 
                 if not Permission.is_in_scope(scope, have_scopes=g.scopes):
