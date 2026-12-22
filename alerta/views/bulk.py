@@ -7,7 +7,7 @@ from alerta.exceptions import ApiError, RejectException
 from alerta.models.alert import Alert
 from alerta.models.enums import Scope
 from alerta.models.metrics import timer
-from alerta.utils.api import process_status
+from alerta.utils.api import check_status, process_status
 from alerta.utils.response import absolute_url, jsonp
 from alerta.views.alerts import (attrs_timer, delete_timer, status_timer,
                                  tag_timer)
@@ -58,7 +58,10 @@ def bulk_set_status():
     errors = []
     for alert in alerts:
         try:
-            alert, status, text = process_status(alert, status, text)
+            alert, new_status, new_text = process_status(alert, status, text)
+            check_status(new_status)
+        except ApiError:
+            raise
         except RejectException as e:
             errors.append(str(e))
             continue
@@ -66,7 +69,7 @@ def bulk_set_status():
             errors.append(str(e))
             continue
 
-        if alert.set_status(status, text, timeout):
+        if alert.set_status(new_status, new_text, timeout):
             updated.append(alert.id)
 
     if errors:

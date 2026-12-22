@@ -4,7 +4,7 @@ from typing import Optional, Tuple
 
 from flask import current_app, g
 
-from alerta.app import plugins
+from alerta.app import alarm_model, plugins
 from alerta.exceptions import (AlertaException, ApiError, BlackoutPeriod,
                                ForwardingLoop, HeartbeatReceived,
                                InvalidAction, RateLimit, RejectException)
@@ -213,6 +213,11 @@ def process_status(alert: Alert, status: str, text: str) -> Tuple[Alert, str, st
         alert.attributes = alert.update_attributes(alert.attributes)
 
     return alert, status, text
+
+
+def check_status(status: str) -> None:
+    if status not in alarm_model.Status:
+        raise ApiError(f"invalid status '{status}', must be one of: {', '.join(alarm_model.Status)}", 400)
 
 
 def process_delete(alert: Alert) -> bool:

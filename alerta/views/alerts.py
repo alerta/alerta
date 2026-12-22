@@ -13,8 +13,9 @@ from alerta.models.enums import Scope
 from alerta.models.metrics import Counter, Timer, timer
 from alerta.models.note import Note
 from alerta.models.switch import Switch
-from alerta.utils.api import (assign_customer, process_action, process_alert,
-                              process_delete, process_note, process_status)
+from alerta.utils.api import (assign_customer, check_status, process_action,
+                              process_alert, process_delete, process_note,
+                              process_status)
 from alerta.utils.audit import write_audit_trail
 from alerta.utils.format import DateTime
 from alerta.utils.paging import Page
@@ -123,6 +124,7 @@ def set_status(alert_id):
 
     try:
         alert, status, text = process_status(alert, status, text)
+        check_status(status)
         alert = alert.from_status(status, text, timeout)
     except RejectException as e:
         write_audit_trail.send(current_app._get_current_object(), event='alert-status-rejected', message=alert.text,
@@ -131,6 +133,8 @@ def set_status(alert_id):
         raise ApiError(str(e), 400)
     except AlertaException as e:
         raise ApiError(e.message, code=e.code, errors=e.errors)
+    except ApiError:
+        raise
     except Exception as e:
         raise ApiError(str(e), 500)
 
