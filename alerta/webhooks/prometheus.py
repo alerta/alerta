@@ -65,9 +65,8 @@ def parse_prometheus(alert: JSON, external_url: str) -> Alert:
 
     # annotations
     value = annotations.pop('value', None)
-    summary = annotations.pop('summary', None)
-    description = annotations.pop('description', None)
-    text = description or summary or f'{severity.upper()}: {resource} is {event}'
+    texts = [annotations.pop(key.strip(), None) for key in current_app.config['PROMETHEUS_TEXT_ANNOTATIONS']]
+    text = next((t for t in texts if t), None) or f'{severity.upper()}: {resource} is {event}'
 
     if external_url:
         annotations['externalUrl'] = external_url  # needed as raw URL for bi-directional integration

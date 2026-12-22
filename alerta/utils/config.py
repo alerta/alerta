@@ -113,6 +113,7 @@ class Config:
 
         # webhooks
         config['DEFAULT_ENVIRONMENT'] = get_config('DEFAULT_ENVIRONMENT', default=None, type=str, config=config)
+        config['PROMETHEUS_TEXT_ANNOTATIONS'] = get_config('PROMETHEUS_TEXT_ANNOTATIONS', default=['description', 'summary'], type=list, config=config)
 
         config['CLIPBOARD_TEMPLATE'] = get_config('CLIPBOARD_TEMPLATE', default=None, type=str, config=config)
 
