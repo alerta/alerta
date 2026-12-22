@@ -158,6 +158,7 @@ class ChangeType(StrEnum):
     action = 'action'
     status = 'status'
     value = 'value'
+    duplicate = 'duplicate'
     severity = 'severity'
     note = 'note'
     dismiss = 'dismiss'  # note dismissed
