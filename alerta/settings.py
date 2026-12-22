@@ -267,6 +267,9 @@ DEFAULT_FONT = {
 # List of custom actions
 ACTIONS = []  # type: List[str]
 
+# Actions that must be sent with a note (text), eg. ['close']
+REQUIRE_NOTE_FOR_ACTIONS = []  # type: List[str]
+
 SERVER_VERSION = 'full'  # show/hide server version eg. full, major, off
 GOOGLE_TRACKING_ID = None
 AUTO_REFRESH_INTERVAL = 5000  # ms
