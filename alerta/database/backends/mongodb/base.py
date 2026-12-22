@@ -2,6 +2,7 @@ import re
 from collections import defaultdict
 from datetime import datetime, timedelta
 
+import pytz
 from flask import current_app
 from pymongo import ASCENDING, TEXT, MongoClient, ReturnDocument
 from pymongo.errors import ConnectionFailure
@@ -626,8 +627,28 @@ class Backend(Database):
             )
         return history
 
-    def get_history(self, query=None, page=None, page_size=None):
+    @staticmethod
+    def _history_match(query, from_date, to_date):
         query = query or Query()
+        pipeline = [
+            {'$unwind': '$history'},
+            {'$match': query.where}
+        ]
+        update_time = {}
+        if from_date:
+            update_time['$gt'] = from_date.replace(tzinfo=pytz.utc)
+        if to_date:
+            update_time['$lte'] = to_date.replace(tzinfo=pytz.utc)
+        if update_time:
+            pipeline.append({'$match': {'history.updateTime': update_time}})
+        return pipeline
+
+    def get_history_count(self, query=None, from_date=None, to_date=None):
+        pipeline = self._history_match(query, from_date, to_date) + [{'$count': 'total'}]
+        response = list(self.get_db().alerts.aggregate(pipeline))
+        return response[0]['total'] if response else 0
+
+    def get_history(self, query=None, page=None, page_size=None, from_date=None, to_date=None):
         fields = {
             'resource': 1,
             'event': 1,
@@ -644,9 +665,7 @@ class Backend(Database):
             'history': 1
         }
 
-        pipeline = [
-            {'$unwind': '$history'},
-            {'$match': query.where},
+        pipeline = self._history_match(query, from_date, to_date) + [
             {'$project': fields},
             {'$sort': {'history.updateTime': -1}},
             {'$skip': (page - 1) * page_size},

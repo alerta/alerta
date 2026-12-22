@@ -16,6 +16,7 @@ from alerta.models.switch import Switch
 from alerta.utils.api import (assign_customer, process_action, process_alert,
                               process_delete, process_note, process_status)
 from alerta.utils.audit import write_audit_trail
+from alerta.utils.format import DateTime
 from alerta.utils.paging import Page
 from alerta.utils.response import absolute_url, jsonp
 
@@ -361,20 +362,39 @@ def search_alerts():
 @timer(gets_timer)
 @jsonp
 def history():
-    query = qb.alerts.from_params(request.args, customers=g.customers)
-    paging = Page.from_params(request.args, items=0)
-    history = Alert.get_history(query, paging.page, paging.page_size)
+    # from-date and to-date select history entries by when they happened, not alerts by last receive time
+    params = request.args.copy()
+    from_date = params.pop('from-date', None)
+    to_date = params.pop('to-date', None)
+    try:
+        from_date = DateTime.parse(from_date) if from_date else None
+        to_date = DateTime.parse(to_date) if to_date else None
+    except ValueError as e:
+        raise ApiError(str(e), 400)
+
+    query = qb.alerts.from_params(params, customers=g.customers)
+    total = Alert.get_history_count(query, from_date, to_date)
+    paging = Page.from_params(request.args, items=total)
+    history = Alert.get_history(query, paging.page, paging.page_size, from_date, to_date)
 
     if history:
         return jsonify(
             status='ok',
+            page=paging.page,
+            pageSize=paging.page_size,
+            pages=paging.pages,
+            more=paging.has_more,
             history=[h.serialize for h in history],
-            total=len(history)
+            total=total
         )
     else:
         return jsonify(
             status='ok',
             message='not found',
+            page=paging.page,
+            pageSize=paging.page_size,
+            pages=0,
+            more=False,
             history=[],
             total=0
         )
