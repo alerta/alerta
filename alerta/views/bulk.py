@@ -7,7 +7,7 @@ from alerta.exceptions import ApiError, RejectException
 from alerta.models.alert import Alert
 from alerta.models.enums import Scope
 from alerta.models.metrics import timer
-from alerta.utils.api import check_status, process_status
+from alerta.utils.api import check_note, check_status, process_status
 from alerta.utils.response import absolute_url, jsonp
 from alerta.views.alerts import (attrs_timer, delete_timer, status_timer,
                                  tag_timer)
@@ -84,14 +84,15 @@ def bulk_set_status():
 @timer(status_timer)
 @jsonp
 def bulk_action_alert():
-    action_alerts = get_action_alerts_task()
-
     action = request.json.get('action', None)
     text = request.json.get('text', 'bulk status update')
     timeout = request.json.get('timeout', None)
 
     if not action:
         raise ApiError("must supply 'action' as json data", 400)
+    check_note(action, request.json.get('text'))
+
+    action_alerts = get_action_alerts_task()
 
     query = qb.alerts.from_params(request.args, customers=g.customers)
     alerts = [alert.id for alert in Alert.find_all(query)]

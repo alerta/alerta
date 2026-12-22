@@ -69,6 +69,7 @@ def config():
             'queries': current_app.config['ASI_QUERIES']
         },
         'actions': current_app.config['ACTIONS'],
+        'require_note_for_actions': current_app.config['REQUIRE_NOTE_FOR_ACTIONS'],
         'tracking_id': current_app.config['GOOGLE_TRACKING_ID'],
         'refresh_interval': current_app.config['AUTO_REFRESH_INTERVAL'],
         'environments': current_app.config['ALLOWED_ENVIRONMENTS'],

@@ -123,6 +123,7 @@ class Config:
 
         config['HISTORY_ON_DUPLICATE'] = get_config('HISTORY_ON_DUPLICATE', default=False, type=bool, config=config)
         config['TAGS_ON_DUPLICATE'] = get_config('TAGS_ON_DUPLICATE', default='merge', type=str, config=config)
+        config['REQUIRE_NOTE_FOR_ACTIONS'] = get_config('REQUIRE_NOTE_FOR_ACTIONS', default=[], type=list, config=config)
 
         # Runtime config check
         if config['CUSTOMER_VIEWS'] and not config['AUTH_REQUIRED']:

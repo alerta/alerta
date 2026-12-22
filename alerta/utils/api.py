@@ -1,6 +1,6 @@
 import inspect
 import logging
-from typing import Optional, Tuple
+from typing import Any, Optional, Tuple
 
 from flask import current_app, g
 
@@ -213,6 +213,11 @@ def process_status(alert: Alert, status: str, text: str) -> Tuple[Alert, str, st
         alert.attributes = alert.update_attributes(alert.attributes)
 
     return alert, status, text
+
+
+def check_note(action: str, text: Any) -> None:
+    if action in current_app.config['REQUIRE_NOTE_FOR_ACTIONS'] and not (isinstance(text, str) and text.strip()):
+        raise ApiError(f"a note is required for action '{action}'", 400)
 
 
 def check_status(status: str) -> None:

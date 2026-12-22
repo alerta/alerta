@@ -13,9 +13,9 @@ from alerta.models.enums import Scope
 from alerta.models.metrics import Counter, Timer, timer
 from alerta.models.note import Note
 from alerta.models.switch import Switch
-from alerta.utils.api import (assign_customer, check_status, process_action,
-                              process_alert, process_delete, process_note,
-                              process_status)
+from alerta.utils.api import (assign_customer, check_note, check_status,
+                              process_action, process_alert, process_delete,
+                              process_note, process_status)
 from alerta.utils.audit import write_audit_trail
 from alerta.utils.format import DateTime
 from alerta.utils.paging import Page
@@ -159,6 +159,7 @@ def action_alert(alert_id):
 
     if not action:
         raise ApiError("must supply 'action' as json data", 400)
+    check_note(action, request.json.get('text'))
 
     customers = g.get('customers', None)
     alert = Alert.find_by_id(alert_id, customers)
