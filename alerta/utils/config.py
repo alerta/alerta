@@ -69,6 +69,10 @@ class Config:
         config['LDAP_USE_EMAIL_DOMAIN_WHITELIST'] = get_config('LDAP_USE_EMAIL_DOMAIN_WHITELIST', default=None, type=bool, config=config)
 
         config['OIDC_ISSUER_URL'] = get_config('OIDC_ISSUER_URL', default=None, type=str, config=config)
+        oidc_scopes = get_config('OIDC_SCOPES', default=[], type=list, config=config)
+        if isinstance(oidc_scopes, str):
+            oidc_scopes = oidc_scopes.replace(',', ' ').split()
+        config['OIDC_SCOPES'] = [s.strip() for s in oidc_scopes if s.strip()]
         config['ALLOWED_OIDC_ROLES'] = get_config('ALLOWED_OIDC_ROLES', default=[], type=list, config=config)
         config['OIDC_ACCEPT_ACCESS_TOKENS'] = get_config('OIDC_ACCEPT_ACCESS_TOKENS', default=False, type=bool, config=config)
         config['OIDC_ACCESS_TOKEN_AUDIENCE'] = get_config('OIDC_ACCESS_TOKEN_AUDIENCE', default=[], type=list, config=config)
