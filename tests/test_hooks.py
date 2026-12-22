@@ -13,6 +13,7 @@ class PluginsTestCase(unittest.TestCase):
 
     def setUp(self):
 
+        plugins.plugins.clear()
         test_config = {
             'TESTING': True,
             'AUTH_REQUIRED': False,

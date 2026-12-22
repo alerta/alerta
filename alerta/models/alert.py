@@ -499,8 +499,12 @@ class Alert:
 
     # list alert history
     @staticmethod
-    def get_history(query: Query = None, page=1, page_size=1000) -> List[RichHistory]:
-        return [RichHistory.from_db(hist) for hist in db.get_history(query, page, page_size)]
+    def get_history(query: Query = None, page=1, page_size=1000, from_date=None, to_date=None) -> List[RichHistory]:
+        return [RichHistory.from_db(hist) for hist in db.get_history(query, page, page_size, from_date, to_date)]
+
+    @staticmethod
+    def get_history_count(query: Query = None, from_date=None, to_date=None) -> int:
+        return db.get_history_count(query, from_date, to_date)
 
     # get total count
     @staticmethod

@@ -6,6 +6,7 @@ from collections import defaultdict, namedtuple
 from datetime import datetime
 
 import psycopg2
+import pytz
 from flask import current_app
 from psycopg2 import sql
 from psycopg2.extensions import AsIs, adapt, register_adapter
@@ -497,22 +498,40 @@ class Backend(Database):
             ) for h in self._fetchall(select, vars(alert), limit=page_size, offset=(page - 1) * page_size)
         ]
 
-    def get_history(self, query=None, page=None, page_size=None):
+    def _history_where(self, query, from_date, to_date):
         query = query or Query()
-        if 'id' in query.vars:
+        where, qvars = [query.where], dict(query.vars)
+        if 'id' in qvars:
             select = """
                 SELECT a.id
                   FROM alerts a, unnest(history[1:{limit}]) h
                  WHERE h.id LIKE %(id)s
             """.format(limit=current_app.config['HISTORY_LIMIT'])
-            query.vars['id'] = self._fetchone(select, query.vars)
+            qvars['id'] = self._fetchone(select, qvars)
+        if from_date:
+            where.append('AND h.update_time > %(history_from_date)s')
+            qvars['history_from_date'] = from_date.replace(tzinfo=pytz.utc)
+        if to_date:
+            where.append('AND h.update_time <= %(history_to_date)s')
+            qvars['history_to_date'] = to_date.replace(tzinfo=pytz.utc)
+        return '\n'.join(where), qvars
 
+    def get_history_count(self, query=None, from_date=None, to_date=None):
+        where, qvars = self._history_where(query, from_date, to_date)
+        select = """
+            SELECT COUNT(*) FROM alerts, unnest(history[1:{limit}]) h
+             WHERE {where}
+        """.format(where=where, limit=current_app.config['HISTORY_LIMIT'])
+        return self._fetchone(select, qvars).count
+
+    def get_history(self, query=None, page=None, page_size=None, from_date=None, to_date=None):
+        where, qvars = self._history_where(query, from_date, to_date)
         select = """
             SELECT resource, environment, service, "group", tags, attributes, origin, customer, history, h.*
               FROM alerts, unnest(history[1:{limit}]) h
              WHERE {where}
           ORDER BY update_time DESC
-        """.format(where=query.where, limit=current_app.config['HISTORY_LIMIT'])
+        """.format(where=where, limit=current_app.config['HISTORY_LIMIT'])
 
         return [
             Record(
@@ -534,7 +553,7 @@ class Backend(Database):
                 timeout=getattr(h, 'timeout', None),
                 type=h.type,
                 customer=h.customer
-            ) for h in self._fetchall(select, query.vars, limit=page_size, offset=(page - 1) * page_size)
+            ) for h in self._fetchall(select, qvars, limit=page_size, offset=(page - 1) * page_size)
         ]
 
     # COUNTS

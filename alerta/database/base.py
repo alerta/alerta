@@ -180,7 +180,10 @@ class Database(Base):
     def get_alert_history(self, alert, page=None, page_size=None):
         raise NotImplementedError
 
-    def get_history(self, query=None, page=None, page_size=None):
+    def get_history(self, query=None, page=None, page_size=None, from_date=None, to_date=None):
+        raise NotImplementedError
+
+    def get_history_count(self, query=None, from_date=None, to_date=None):
         raise NotImplementedError
 
     # COUNTS
