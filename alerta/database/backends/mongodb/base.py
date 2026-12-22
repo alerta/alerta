@@ -125,7 +125,7 @@ class Backend(Database):
                 }],
             'customer': alert.customer
         }
-        r = self.get_db().alerts.find_one(query, projection={'severity': 1, '_id': 0})
+        r = self._find_correlated(alert, query)
         return r['severity'] if r else None
 
     def get_status(self, alert):
@@ -145,7 +145,7 @@ class Backend(Database):
             ],
             'customer': alert.customer
         }
-        r = self.get_db().alerts.find_one(query, projection={'status': 1, '_id': 0})
+        r = self._find_correlated(alert, query)
         return r['status'] if r else None
 
     def is_duplicate(self, alert):
@@ -173,7 +173,21 @@ class Backend(Database):
                 }],
             'customer': alert.customer
         }
-        return self.get_db().alerts.find_one(query)
+        return self._find_correlated(alert, query)
+
+    def _find_correlated(self, alert, query):
+        # same choice as the Postgres backend: the alert holding the event, then a live alert, then the newest
+        pipeline = [
+            {'$match': query},
+            {'$addFields': {
+                '_holdsEvent': {'$eq': ['$event', alert.event]},
+                '_isLive': {'$not': [{'$in': ['$status', ['closed', 'expired']]}]}
+            }},
+            {'$sort': {'_holdsEvent': -1, '_isLive': -1, 'lastReceiveTime': -1}},
+            {'$limit': 1},
+            {'$project': {'_holdsEvent': 0, '_isLive': 0}}
+        ]
+        return next(self.get_db().alerts.aggregate(pipeline), None)
 
     def is_flapping(self, alert, window=1800, count=2):
         """
@@ -307,8 +321,11 @@ class Backend(Database):
         if alert.update_time:
             update['$set']['updateTime'] = alert.update_time
 
+        target = self._find_correlated(alert, query)
+        if not target:
+            return None
         return self.get_db().alerts.find_one_and_update(
-            query,
+            {'_id': target['_id'], **query},
             update=update,
             return_document=ReturnDocument.AFTER
         )

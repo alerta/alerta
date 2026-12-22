@@ -62,6 +62,11 @@ Record = namedtuple('Record', [
     'user', 'timeout', 'type', 'customer'
 ])
 
+# Correlation must pick exactly one row: renaming two would break env_res_evt_cust_key.
+CORRELATE_ORDER = """
+             ORDER BY (event=%(event)s) DESC, (status NOT IN ('closed', 'expired')) DESC, last_receive_time DESC NULLS LAST
+             LIMIT 1"""
+
 
 class Backend(Database):
 
@@ -166,7 +171,8 @@ class Backend(Database):
                AND ((event=%(event)s AND severity!=%(severity)s)
                 OR (event!=%(event)s AND %(event)s=ANY(correlate)))
                AND {customer}
-            """.format(customer='customer=%(customer)s' if alert.customer else 'customer IS NULL')
+             {order}
+            """.format(customer='customer=%(customer)s' if alert.customer else 'customer IS NULL', order=CORRELATE_ORDER)
         return self._fetchone(select, vars(alert)).severity
 
     def get_status(self, alert):
@@ -175,7 +181,8 @@ class Backend(Database):
              WHERE environment=%(environment)s AND resource=%(resource)s
               AND (event=%(event)s OR %(event)s=ANY(correlate))
               AND {customer}
-            """.format(customer='customer=%(customer)s' if alert.customer else 'customer IS NULL')
+             {order}
+            """.format(customer='customer=%(customer)s' if alert.customer else 'customer IS NULL', order=CORRELATE_ORDER)
         return self._fetchone(select, vars(alert)).status
 
     def is_duplicate(self, alert):
@@ -196,7 +203,8 @@ class Backend(Database):
                AND ((event=%(event)s AND severity!=%(severity)s)
                 OR (event!=%(event)s AND %(event)s=ANY(correlate)))
                AND {customer}
-        """.format(customer='customer=%(customer)s' if alert.customer else 'customer IS NULL')
+             {order}
+        """.format(customer='customer=%(customer)s' if alert.customer else 'customer IS NULL', order=CORRELATE_ORDER)
         return self._fetchone(select, vars(alert))
 
     def is_flapping(self, alert, window=1800, count=2):
@@ -251,15 +259,20 @@ class Backend(Database):
                    trend_indication=%(trend_indication)s, receive_time=%(receive_time)s, last_receive_id=%(last_receive_id)s,
                    last_receive_time=%(last_receive_time)s, tags=ARRAY(SELECT DISTINCT UNNEST(tags || %(tags)s)),
                    attributes=attributes || %(attributes)s, {update_time}, history=(%(history)s || history)[1:{limit}]
-             WHERE environment=%(environment)s
-               AND resource=%(resource)s
-               AND ((event=%(event)s AND severity!=%(severity)s) OR (event!=%(event)s AND %(event)s=ANY(correlate)))
-               AND {customer}
+             WHERE id = (
+                SELECT id FROM alerts
+                 WHERE environment=%(environment)s
+                   AND resource=%(resource)s
+                   AND ((event=%(event)s AND severity!=%(severity)s) OR (event!=%(event)s AND %(event)s=ANY(correlate)))
+                   AND {customer}
+                 {order}
+             )
          RETURNING *
         """.format(
             limit=current_app.config['HISTORY_LIMIT'],
             update_time='update_time=%(update_time)s' if alert.update_time else 'update_time=update_time',
-            customer='customer=%(customer)s' if alert.customer else 'customer IS NULL'
+            customer='customer=%(customer)s' if alert.customer else 'customer IS NULL',
+            order=CORRELATE_ORDER
         )
         return self._updateone(update, vars(alert), returning=True)
 
