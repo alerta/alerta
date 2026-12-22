@@ -38,7 +38,7 @@ class AuthBlueprint(Blueprint):
 auth = AuthBlueprint('auth', __name__)
 
 
-from . import cas, github, login, logout, oidc, userinfo   # noqa isort:skip
+from . import cas, github, login, logout, oidc, proxy, userinfo   # noqa isort:skip
 
 
 @auth.before_request

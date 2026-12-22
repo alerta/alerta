@@ -72,6 +72,12 @@ class AuthProxyTestCase(unittest.TestCase):
         response = self.client.get('/users', headers=headers)
         self.assertEqual(response.status_code, 200, response.data)
 
+    def test_several_proxy_users_sign_up(self):
+
+        for user in ('ann@doe.com', 'bob@doe.com', 'cat@doe.com'):
+            response = self.client.get('/alerts', headers={'X-Proxy-User': user, 'X-Proxy-Roles': 'user'})
+            self.assertEqual(response.status_code, 200, response.data)
+
     def test_proxy_user_create_failure(self):
 
         headers = {
