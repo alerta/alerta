@@ -328,6 +328,19 @@ class Alert:
                 user=g.login,
                 timeout=self.timeout,
             )
+        elif current_app.config['HISTORY_ON_DUPLICATE']:
+            history = History(
+                id=self.id,
+                event=self.event,
+                severity=self.severity,
+                status=status,
+                value=self.value,
+                text=self.text,
+                change_type=ChangeType.duplicate,
+                update_time=self.create_time,
+                user=g.login,
+                timeout=self.timeout,
+            )
         else:
             history = None
 

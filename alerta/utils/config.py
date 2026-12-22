@@ -116,6 +116,7 @@ class Config:
 
         config['CLIPBOARD_TEMPLATE'] = get_config('CLIPBOARD_TEMPLATE', default=None, type=str, config=config)
 
+        config['HISTORY_ON_DUPLICATE'] = get_config('HISTORY_ON_DUPLICATE', default=False, type=bool, config=config)
         config['TAGS_ON_DUPLICATE'] = get_config('TAGS_ON_DUPLICATE', default='merge', type=str, config=config)
 
         # Runtime config check
