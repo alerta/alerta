@@ -213,6 +213,12 @@ class Backend(Database):
                 return True
         return False
 
+    def _drop_replaced_tags(self, query, alert):
+        if current_app.config['TAGS_ON_DUPLICATE'] == 'replace':
+            self.get_db().alerts.update_one(
+                query, {'$pull': {'tags': {'$nin': alert.tags, '$not': re.compile('^watch:')}}}
+            )
+
     def dedup_alert(self, alert, history):
         """
         Update alert status, service, value, text, timeout and rawData, increment duplicate count and set
@@ -259,6 +265,7 @@ class Backend(Database):
                 }
             }
 
+        self._drop_replaced_tags(query, alert)
         return self.get_db().alerts.find_one_and_update(
             query,
             update=update,
@@ -324,6 +331,7 @@ class Backend(Database):
         target = self._find_correlated(alert, query)
         if not target:
             return None
+        self._drop_replaced_tags({'_id': target['_id'], **query}, alert)
         return self.get_db().alerts.find_one_and_update(
             {'_id': target['_id'], **query},
             update=update,

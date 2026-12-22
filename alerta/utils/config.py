@@ -116,12 +116,17 @@ class Config:
 
         config['CLIPBOARD_TEMPLATE'] = get_config('CLIPBOARD_TEMPLATE', default=None, type=str, config=config)
 
+        config['TAGS_ON_DUPLICATE'] = get_config('TAGS_ON_DUPLICATE', default='merge', type=str, config=config)
+
         # Runtime config check
         if config['CUSTOMER_VIEWS'] and not config['AUTH_REQUIRED']:
             raise RuntimeError('Must enable authentication to use customer views')
 
         if config['CUSTOMER_VIEWS'] and not config['ADMIN_USERS']:
             raise RuntimeError('Customer views is enabled but there are no admin users')
+
+        if config['TAGS_ON_DUPLICATE'] not in ('merge', 'replace'):
+            raise RuntimeError(f"TAGS_ON_DUPLICATE must be 'merge' or 'replace', not \"{config['TAGS_ON_DUPLICATE']}\"")
 
         if config['DEFAULT_ENVIRONMENT'] not in config['ALLOWED_ENVIRONMENTS']:
             raise RuntimeError(f"Default environment \"{config['DEFAULT_ENVIRONMENT']}\" not in list of allowed environments")
