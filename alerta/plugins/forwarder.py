@@ -1,7 +1,7 @@
 import logging
 from typing import TYPE_CHECKING, Any, Optional
 
-from flask import request
+from flask import has_request_context, request
 
 from alerta.exceptions import ForwardingLoop
 from alerta.plugins import PluginBase
@@ -17,13 +17,17 @@ LOG = logging.getLogger('alerta.plugins.forwarder')
 X_LOOP_HEADER = 'X-Alerta-Loop'
 
 
+def x_loop_header() -> Optional[str]:
+    return request.headers.get(X_LOOP_HEADER) if has_request_context() else None
+
+
 def append_to_header(origin):
-    x_loop = request.headers.get(X_LOOP_HEADER)
+    x_loop = x_loop_header()
     return origin if not x_loop else f'{x_loop},{origin}'
 
 
 def is_in_xloop(server):
-    x_loop = request.headers.get(X_LOOP_HEADER)
+    x_loop = x_loop_header()
     return server in x_loop if server and x_loop else False
 
 

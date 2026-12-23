@@ -248,7 +248,7 @@ async def create_api_key(
     customer: str = '',
     user: str = '',
 ) -> dict:
-    """Create an API key.
+    """Create an API key. The secret key value is not returned: read it in the web UI or with the alerta CLI.
 
     Args:
         scopes: List of scopes (e.g. ["read:alerts", "write:alerts"])
@@ -265,7 +265,8 @@ async def create_api_key(
         body['user'] = user
 
     result, _ = await get_client().post('/key', json=body)
-    return result
+    data = {k: v for k, v in result.get('data', {}).items() if k not in ('key', 'href')}
+    return {'status': result.get('status'), 'data': data}
 
 
 @tool('admin')
