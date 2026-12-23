@@ -1,3 +1,35 @@
+## v9.3.0 (2026-12-23)
+
+### BREAKING CHANGE
+
+- Python 3.11 or later is required (#2107).
+- With `AUTH_REQUIRED = True`, the server refuses to start while `SECRET_KEY` is unset, empty or `changeme`. Set a random `SECRET_KEY` before upgrading; the alerta-web Docker image already generates one (#2103).
+- `PUT /user/me` needs `currentPassword` to change your own password or e-mail: 400 without it, 403 if it is wrong (#2114). python-alerta-client 8.6.0 sends it with `alerta me --current-password`.
+- `PUT /alert/{id}/status` and `PUT /_bulk/alerts/status` return 400 for a status the alarm model does not define (#2123).
+
+### Feat
+
+- **auth**: exchange an OpenID Connect access token for an Alerta token at `/auth/openid` and the other OIDC endpoints; off unless `OIDC_ACCEPT_ACCESS_TOKENS = True` (#2105)
+- **auth**: `GET /auth/proxy` issues a token to a user authenticated by a proxy (`AUTH_PROXY`), so the web UI can log in silently (#2124)
+- `OIDC_SCOPES` setting for the scopes the web UI requests, e.g. `groups` for Dex (#2122)
+- `search` parameter on `GET /alerts` and the endpoints built on its filters: a case-insensitive match on any alert field or attribute value (#2117)
+- page `GET /alerts/history` (`page`, `page-size`, `total`, `more`) and filter it by history time with `from-date` and `to-date` (#2119)
+- `TAGS_ON_DUPLICATE = 'replace'` replaces a duplicate alert's tags instead of merging them (#2118)
+- `HISTORY_ON_DUPLICATE` adds a `duplicate` history entry for every duplicate alert (#2120)
+- `PROMETHEUS_TEXT_ANNOTATIONS` chooses which Prometheus annotations become the alert text (#2121)
+- `REQUIRE_NOTE_FOR_ACTIONS` makes the listed actions, e.g. `close`, need a note (#2125)
+- **acked_by**: keep the ack text in an `ack-text` attribute (#2116)
+
+### Fix
+
+- allow `:` in passwords for HTTP Basic auth (#2100)
+- end an alert's blackout status when the blackout ends; housekeeping no longer returns 500 under ISA 18.2 (#2101)
+- housekeeping no longer un-expires acked or shelved alerts (#2102)
+- correlate with exactly one alert when several match (#2115)
+- Celery bulk actions work with the default plugins, and a plugin's change to one alert's action no longer carries over to the next alert (#2127)
+- **mcp**: `create_api_key` no longer returns the new key's secret (#2127)
+- **deps**: bump python-dateutil to 4.0.0 (#2110)
+
 ## v9.2.0 (2026-12-20)
 
 ### Feat
