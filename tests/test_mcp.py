@@ -836,6 +836,21 @@ async def test_create_api_key():
 
 
 @pytest.mark.asyncio
+async def test_create_api_key_hides_secret():
+    mock = _make_mock_client()
+    mock.post = AsyncMock(return_value=({'status': 'ok', 'key': 'secret-key-value', 'data': {
+        'id': 'k1', 'key': 'secret-key-value', 'href': 'http://localhost:8080/key/secret-key-value',
+        'user': 'admin@alerta.io', 'scopes': ['read:alerts'], 'text': 'ci',
+    }}, 201))
+    with _patch_get_client(mock):
+        from alerta.mcp.tools.admin import create_api_key
+        result = await create_api_key(scopes=['read:alerts'], text='ci')
+
+    assert 'secret-key-value' not in json.dumps(result)
+    assert result == {'status': 'ok', 'data': {'id': 'k1', 'user': 'admin@alerta.io', 'scopes': ['read:alerts'], 'text': 'ci'}}
+
+
+@pytest.mark.asyncio
 async def test_delete_api_key():
     mock = _make_mock_client()
     with _patch_get_client(mock):
