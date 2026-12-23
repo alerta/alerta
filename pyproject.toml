@@ -1,3 +1,91 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "alerta-server"
+dynamic = ["version"]
+description = "Alerta server WSGI application"
+readme = "README.md"
+license = "Apache-2.0"
+license-files = ["LICENSE", "NOTICE"]
+authors = [{ name = "Nick Satterly", email = "nfsatterly@gmail.com" }]
+requires-python = ">=3.15"
+keywords = ["alert", "monitoring", "system", "wsgi", "application", "api"]
+classifiers = [
+    "Development Status :: 5 - Production/Stable",
+    "Environment :: Web Environment",
+    "Environment :: Plugins",
+    "Framework :: Flask",
+    "Intended Audience :: Information Technology",
+    "Intended Audience :: System Administrators",
+    "Intended Audience :: Telecommunications Industry",
+    "Programming Language :: Python :: 3.15",
+    "Topic :: System :: Monitoring",
+]
+dependencies = [
+    "bcrypt",
+    "blinker",
+    "cryptography",
+    "defusedxml",
+    "Flask>=2.0.1",
+    "Flask-Compress>=1.4.0",
+    "Flask-Cors>=3.0.2",
+    "mohawk",
+    "psycopg2",
+    "PyJWT>=2.0.0",
+    "pyparsing",
+    "python-dateutil",
+    "pytz",
+    "PyYAML",
+    "requests",
+    "requests-hawk",
+    "sentry-sdk[flask]>=0.10.2",
+    "StrEnum",
+]
+
+[project.optional-dependencies]
+postgres = []
+
+[project.urls]
+Homepage = "https://github.com/alerta/alerta"
+
+[project.scripts]
+alertad = "alerta.commands:cli"
+
+[project.entry-points."alerta.plugins"]
+remote_ip = "alerta.plugins.remote_ip:RemoteIpAddr"
+reject = "alerta.plugins.reject:RejectPolicy"
+heartbeat = "alerta.plugins.heartbeat:HeartbeatReceiver"
+blackout = "alerta.plugins.blackout:BlackoutHandler"
+acked_by = "alerta.plugins.acked_by:AckedBy"
+escalate = "alerta.plugins.escalate:EscalateSeverity"
+forwarder = "alerta.plugins.forwarder:Forwarder"
+timeout = "alerta.plugins.timeout:TimeoutPolicy"
+
+[project.entry-points."alerta.webhooks"]
+cloudwatch = "alerta.webhooks.cloudwatch:CloudWatchWebhook"
+grafana = "alerta.webhooks.grafana:GrafanaWebhook"
+graylog = "alerta.webhooks.graylog:GraylogWebhook"
+newrelic = "alerta.webhooks.newrelic:NewRelicWebhook"
+pagerduty = "alerta.webhooks.pagerduty:PagerDutyWebhook"
+pingdom = "alerta.webhooks.pingdom:PingdomWebhook"
+prometheus = "alerta.webhooks.prometheus:PrometheusWebhook"
+riemann = "alerta.webhooks.riemann:RiemannWebhook"
+serverdensity = "alerta.webhooks.serverdensity:ServerDensityWebhook"
+slack = "alerta.webhooks.slack:SlackWebhook"
+stackdriver = "alerta.webhooks.stackdriver:StackDriverWebhook"
+telegram = "alerta.webhooks.telegram:TelegramWebhook"
+
+[tool.setuptools.dynamic]
+version = { file = "VERSION" }
+
+[tool.setuptools.packages.find]
+include = ["alerta*"]
+
+[tool.pytest.ini_options]
+norecursedirs = ["tests/helpers"]
+
 [tool.bandit]
 exclude_dirs = ["tests"]
 skips = [
