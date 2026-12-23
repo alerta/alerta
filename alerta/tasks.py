@@ -20,8 +20,8 @@ def action_alerts(alerts: List[str], action: str, text: str, timeout: Optional[i
         try:
             g.login = login
             previous_status = alert.status
-            alert, action, text, timeout = process_action(alert, action, text, timeout)
-            alert = alert.from_action(action, text, timeout)
+            alert, new_action, new_text, new_timeout = process_action(alert, action, text, timeout)
+            alert = alert.from_action(new_action, new_text, new_timeout)
         except RejectException as e:
             errors.append(str(e))
             continue
@@ -34,8 +34,8 @@ def action_alerts(alerts: List[str], action: str, text: str, timeout: Optional[i
 
         if previous_status != alert.status:
             try:
-                alert, status, text = process_status(alert, alert.status, text)
-                alert = alert.from_status(status, text, timeout)
+                alert, new_status, new_text = process_status(alert, alert.status, new_text)
+                alert = alert.from_status(new_status, new_text, new_timeout)
             except RejectException as e:
                 errors.append(str(e))
                 continue
