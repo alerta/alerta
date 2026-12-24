@@ -175,6 +175,7 @@ class User:
         return db.update_last_login(self.id)
 
     def update(self, **kwargs) -> 'User':
+        email_changed = kwargs.get('email', None) not in (None, self.email)
         if kwargs.get('email', None) is not None:
             if '@' not in kwargs['email']:
                 raise ValueError(f"Value for \"email\" not valid: {kwargs['email']}")
@@ -185,7 +186,10 @@ class User:
             kwargs['password'] = utils.generate_password_hash(kwargs['password'])
         if 'role' in kwargs:
             kwargs['roles'] = [kwargs['role']]  # backwards compat
-        return User.from_db(db.update_user(self.id, **kwargs))
+        user = User.from_db(db.update_user(self.id, **kwargs))
+        if email_changed:
+            self._clear_email_hash()
+        return user
 
     # update user attributes
     def update_attributes(self, attributes: Dict[str, Any]) -> bool:
@@ -205,9 +209,10 @@ class User:
         return None
 
     @staticmethod
-    def verify_hash(hash, salt: str = None) -> 'User':
-        utils.confirm_email_token(hash, salt)
-        return User.from_db(db.get_user_by_hash(hash))
+    def verify_hash(hash, salt: str = None) -> Optional['User']:
+        email = utils.confirm_email_token(hash, salt)
+        user = User.from_db(db.get_user_by_hash(hash))
+        return user if user and user.email == email else None
 
     def _set_email_hash(self, hash: str) -> bool:
         return db.set_email_hash(self.id, hash)
