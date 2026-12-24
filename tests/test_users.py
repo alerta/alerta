@@ -304,12 +304,16 @@ class UsersTestCase(unittest.TestCase):
         response = self.client.get('/users', headers=login())
         self.assertEqual(response.status_code, 403)
 
-        # other addresses can still be changed
+        # without EMAIL_VERIFICATION no address can be changed by the user
         response = self.client.put('/user/me', data=json.dumps({'email': 'jane.doe@doe.com', 'currentPassword': 'p8ssw0rd'}), headers=user_headers)
+        self.assertEqual(response.status_code, 403)
+        self.assertEqual(json.loads(response.data.decode('utf-8'))['message'], 'not allowed to change email without email verification')
+
+        # an admin can
+        response = self.client.put('/user/' + user_id, data=json.dumps({'email': 'jane.doe@doe.com'}), headers=self.headers)
         self.assertEqual(response.status_code, 200)
-        data = json.loads(response.data.decode('utf-8'))
-        self.assertEqual(data['user']['email'], 'jane.doe@doe.com')
-        self.assertEqual(data['user']['roles'], ['user'])
+        response = self.client.get('/user/' + user_id, headers=self.headers)
+        self.assertEqual(json.loads(response.data.decode('utf-8'))['user']['email'], 'jane.doe@doe.com')
 
     def test_empty_password_rejected(self):
 
@@ -415,10 +419,9 @@ class UsersTestCase(unittest.TestCase):
         self.assertEqual(login('jane@doe.com', 'n3wpassw0rd').status_code, 200)
 
         response = update_me({'email': 'jane.doe@doe.com', 'currentPassword': 'n3wpassw0rd'})
-        self.assertEqual(response.status_code, 200, response.data)
-        data = json.loads(response.data.decode('utf-8'))
-        self.assertEqual(data['user']['email'], 'jane.doe@doe.com')
-        self.assertEqual(data['user']['name'], 'Jane Smith')
+        self.assertEqual(response.status_code, 403, response.data)
+        self.assertEqual(json.loads(response.data.decode('utf-8'))['message'], 'not allowed to change email without email verification')
+        self.assertEqual(login('jane@doe.com', 'n3wpassw0rd').status_code, 200)
 
     def test_audit_log_redacts_passwords(self):
 
