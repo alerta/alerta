@@ -10,6 +10,8 @@ from alerta.utils.audit import auth_audit_trail
 
 from . import auth
 
+SIGNUP_FIELDS = ('name', 'email', 'password', 'text', 'attributes')
+
 
 @auth.route('/auth/signup', methods=['OPTIONS', 'POST'])
 @cross_origin(supports_credentials=True)
@@ -20,7 +22,7 @@ def signup():
         raise ApiError('user signup is disabled', 403)
 
     try:
-        user = User.parse(request.json)
+        user = User.parse({k: v for k, v in request.json.items() if k in SIGNUP_FIELDS})
     except Exception as e:
         raise ApiError(str(e), 400)
 

@@ -50,7 +50,7 @@ class User:
             if '\\' in self.login:
                 return self.login.split('\\')[0]
             else:
-                return self.email.split('@')[1]
+                return self.email.rsplit('@', 1)[1]
         except (IndexError, AttributeError):
             return None
 
