@@ -1,3 +1,15 @@
+## v9.3.1 (2026-12-24)
+
+### BREAKING CHANGE
+
+- Without `EMAIL_VERIFICATION`, users cannot change their own e-mail address: `PUT /user/me` returns 403. An admin can still change it (GHSA-jcrx-9rvj-6fmf).
+
+### Fix
+
+- **security**: sign-up uses only `name`, `email`, `password`, `text` and `attributes`, so a sign-up can no longer choose its own login, customer or admin role (GHSA-wff3-66r4-hqq2)
+- **security**: take an e-mail address's domain from after its last `@` (GHSA-wff3-66r4-hqq2)
+- **security**: a confirmation or reset link works only for the address it was sent to, and changing the address clears it (GHSA-jcrx-9rvj-6fmf)
+
 ## v9.3.0 (2026-12-23)
 
 ### BREAKING CHANGE
