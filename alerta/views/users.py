@@ -232,6 +232,8 @@ def update_me():
 
     if 'email' in changes:
         email = str(request.json['email'])
+        if email != user.email and not current_app.config['EMAIL_VERIFICATION']:
+            raise ApiError('not allowed to change email without email verification', 403)
         admin_users = {a.lower() for a in current_app.config['ADMIN_USERS']}
         if email != user.email and email.lower() in admin_users:
             raise ApiError('not allowed to change email to an admin address', 403)
