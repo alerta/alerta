@@ -47,7 +47,7 @@ class User:
     @property
     def domain(self) -> Optional[str]:
         try:
-            if '\\' in self.login:
+            if '\\' in self.login and self.login != self.email:
                 return self.login.split('\\')[0]
             else:
                 return self.email.rsplit('@', 1)[1]

@@ -1,4 +1,4 @@
-## v9.3.1 (2026-12-24)
+## v9.3.1 (2026-12-26)
 
 ### BREAKING CHANGE
 
@@ -7,7 +7,7 @@
 ### Fix
 
 - **security**: sign-up uses only `name`, `email`, `password`, `text` and `attributes`, so a sign-up can no longer choose its own login, customer or admin role (GHSA-wff3-66r4-hqq2)
-- **security**: take an e-mail address's domain from after its last `@` (GHSA-wff3-66r4-hqq2)
+- **security**: take an e-mail address's domain from after its last `@`, and a domain from a `DOMAIN\user` login only when the login is not the e-mail address (GHSA-wff3-66r4-hqq2)
 - **security**: a confirmation or reset link works only for the address it was sent to, and changing the address clears it (GHSA-jcrx-9rvj-6fmf)
 
 ## v9.3.0 (2026-12-23)

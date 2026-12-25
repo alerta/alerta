@@ -60,6 +60,25 @@ class SignupTestCase(unittest.TestCase):
         self.assertEqual(status, 403, data)
         self.assertEqual(data['message'], 'unauthorized domain')
 
+    def test_backslash_in_email_is_not_a_domain(self):
+        app = create_app({**self.config, 'ALLOWED_EMAIL_DOMAINS': ['example.com']})
+        status, data = self.signup('Mallory', 'example.com\\mallory@attacker.test', client=app.test_client())
+        self.assertEqual(status, 403, data)
+        self.assertEqual(data['message'], 'unauthorized domain')
+
+        status, data = self.signup('Mallory', 'example.com\\mallory@attacker.test')
+        self.assertEqual(status, 403, data)
+        self.assertIn('No customer lookup configured', data['message'])
+
+    def test_domain_from_domain_login(self):
+        from alerta.models.user import User
+
+        with self.app.app_context():
+            user = User(name='Jane', login='EXAMPLE\\jane', password='', email='jane@corp.test', roles=[], text='')
+            self.assertEqual(user.domain, 'EXAMPLE')
+            user = User(name='Jane', login='jane@corp.test', password='', email='jane@corp.test', roles=[], text='')
+            self.assertEqual(user.domain, 'corp.test')
+
     def test_only_documented_fields_are_used(self):
         claims, _ = self.signup('Josephine', 'josephine@example.com', text='ops', id='chosen-id',
                                 status='inactive', attributes={'prefs': {'x': 1}}, roles=['admin'], email_verified=True)
