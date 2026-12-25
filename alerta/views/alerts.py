@@ -639,7 +639,7 @@ def add_note(alert_id):
         note = alert.add_note(note_text)
     except RejectException as e:
         write_audit_trail.send(current_app._get_current_object(), event='alert-note-rejected', message='',
-                               user=g.login, customers=g.customers, scopes=g.scopes, resource_id=note.id, type='note',
+                               user=g.login, customers=g.customers, scopes=g.scopes, resource_id=alert.id, type='alert',
                                request=request)
         raise ApiError(str(e), 400)
     except ForwardingLoop as e:

@@ -5,7 +5,8 @@ from typing import Any
 from uuid import uuid4
 
 from alerta.app import create_app, db, plugins
-from alerta.exceptions import AlertaException, InvalidAction
+from alerta.exceptions import (AlertaException, InvalidAction,
+                               RejectException)
 from alerta.models.alert import Alert
 from alerta.models.enums import Status
 from alerta.plugins import PluginBase
@@ -351,6 +352,26 @@ class PluginsTestCase(unittest.TestCase):
         del plugins.plugins['test2']
         del plugins.plugins['test3']
         del plugins.plugins['note1']
+
+    def test_reject_note(self):
+
+        plugins.plugins['note2'] = CustNotePlugin2()
+
+        response = self.client.post('/alert', json=self.critical_alert, headers=self.headers)
+        self.assertEqual(response.status_code, 201)
+        alert_id = json.loads(response.data.decode('utf-8'))['id']
+
+        # note rejected by plugin
+        response = self.client.put('/alert/' + alert_id + '/note', json={'text': 'fixed'}, headers=self.headers)
+        self.assertEqual(response.status_code, 400)
+        data = json.loads(response.data.decode('utf-8'))
+        self.assertEqual(data['message'], 'Notes must reference a ticket')
+
+        # note accepted by plugin
+        response = self.client.put('/alert/' + alert_id + '/note', json={'text': 'fixed in #123'}, headers=self.headers)
+        self.assertEqual(response.status_code, 201)
+
+        del plugins.plugins['note2']
 
     def test_delete(self):
 
@@ -781,6 +802,23 @@ class CustNotePlugin1(PluginBase):
             alert.attributes['cause'] = 'zombie invasion'
             text = text + ' (ticket #23456)'
 
+        return alert, text
+
+
+class CustNotePlugin2(PluginBase):
+
+    def pre_receive(self, alert, **kwargs):
+        return alert
+
+    def post_receive(self, alert, **kwargs):
+        return
+
+    def status_change(self, alert, status, text, **kwargs):
+        return alert, status, text
+
+    def take_note(self, alert, text, **kwargs):
+        if '#' not in text:
+            raise RejectException('Notes must reference a ticket')
         return alert, text
 
 
