@@ -5,6 +5,8 @@ from flask import current_app, g, jsonify, request
 
 from alerta.models.alert import Alert
 from alerta.models.blackout import Blackout
+from alerta.models.enums import Scope
+from alerta.utils.api import assign_customer
 from alerta.utils.audit import write_audit_trail
 
 from . import WebhookBase
@@ -77,7 +79,7 @@ class TelegramWebhook(WebhookBase):
             customers = g.get('customers', None)
             alert = Alert.find_by_id(alert_id, customers=customers)
             action = command.lstrip('/')
-            if not alert and action != 'blackout':
+            if not alert:
                 return jsonify(status='error', message='alert not found for Telegram message')
 
             if action in ['open', 'ack', 'close']:
@@ -85,13 +87,14 @@ class TelegramWebhook(WebhookBase):
             elif action in ['watch', 'unwatch']:
                 alert.untag(tags=[f'{action}:{user}'])
             elif action == 'blackout':
-                if alert:
-                    # new style paremeters: only alert_id
-                    environment = alert.environment
-                    resource = alert.resource
-                    event = alert.event
-
-                blackout = Blackout(environment, resource=resource, event=event)
+                blackout = Blackout(
+                    alert.environment,
+                    resource=alert.resource,
+                    event=alert.event,
+                    customer=assign_customer(wanted=alert.customer, permission=Scope.admin_blackouts),
+                    user=g.login,
+                    text='blackout via Telegram'
+                )
                 blackout.create()
 
             send_message_reply(alert, action, user, payload)

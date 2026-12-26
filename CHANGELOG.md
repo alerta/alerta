@@ -9,6 +9,7 @@
 - **security**: sign-up uses only `name`, `email`, `password`, `text` and `attributes`, so a sign-up can no longer choose its own login, customer or admin role (GHSA-wff3-66r4-hqq2)
 - **security**: take an e-mail address's domain from after its last `@`, and a domain from a `DOMAIN\user` login only when the login is not the e-mail address (GHSA-wff3-66r4-hqq2)
 - **security**: a confirmation or reset link works only for the address it was sent to, and changing the address clears it (GHSA-jcrx-9rvj-6fmf)
+- **security**: a blackout created through the Telegram webhook gets the alert's customer and the caller as its user (GHSA-8w97-hj9p-vqhf)
 
 ## v9.3.0 (2026-12-23)
 
