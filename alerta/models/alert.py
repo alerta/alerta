@@ -428,7 +428,7 @@ class Alert:
 
     # retrieve an alert
     @staticmethod
-    def find_by_id(id: str, customers: List[str] = None) -> 'Alert':
+    def find_by_id(id: str, customers: Optional[List[str]] = None) -> 'Alert':
         return Alert.from_db(db.get_alert(id, customers))
 
     def is_blackout(self) -> bool:
