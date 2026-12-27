@@ -170,7 +170,8 @@ def health_check():
             delta = datetime.datetime.utcnow() - heartbeat.receive_time
             threshold = int(heartbeat.timeout) * 4
             if delta.seconds > threshold:
-                return f'HEARTBEAT_STALE: {heartbeat.origin}', 503
+                current_app.logger.warning('Heartbeat from %s is stale', heartbeat.origin)
+                return 'HEARTBEAT_STALE', 503
 
     except Exception as e:
         current_app.logger.exception(e)

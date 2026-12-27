@@ -564,8 +564,8 @@ class Alert:
 
     # get environments
     @staticmethod
-    def get_environments(query: Query = None, page=None, page_size=1000) -> List[str]:
-        return db.get_environments(query, page, page_size)
+    def get_environments(query: Query = None, page=None, page_size=1000, customers: Optional[List[str]] = None) -> List[str]:
+        return db.get_environments(query, page, page_size, customers)
 
     @staticmethod
     def get_environments_count(query: Query = None) -> int:
@@ -573,8 +573,8 @@ class Alert:
 
     # get services
     @staticmethod
-    def get_services(query: Query = None) -> List[str]:
-        return db.get_services(query)
+    def get_services(query: Query = None, customers: Optional[List[str]] = None) -> List[str]:
+        return db.get_services(query, customers=customers)
 
     # get groups
     @staticmethod

@@ -7,6 +7,7 @@ from alerta.auth.scopes import require_scopes, scopes_for
 from alerta.exceptions import ApiError
 from alerta.models.enums import Scope
 from alerta.models.group import Group, GroupUsers
+from alerta.models.permission import Permission
 from alerta.models.user import User
 from alerta.utils.audit import admin_audit_trail
 from alerta.utils.paging import Page
@@ -21,6 +22,11 @@ def require_group_in_scope(name) -> None:
     if not isinstance(name, str):
         raise ApiError('group name must be a string', 400)
     require_scopes(scopes_for([], [name]), GROUP_SCOPE_MESSAGE)
+
+
+def require_group_admin_for_customer_views() -> None:
+    if current_app.config['CUSTOMER_VIEWS'] and not Permission.is_in_scope(Scope.admin_groups, have_scopes=g.scopes):
+        raise ApiError(f'Missing required scope: {Scope.admin_groups}', 403)
 
 
 @api.route('/group', methods=['OPTIONS', 'POST'])
@@ -54,6 +60,7 @@ def create_group():
 @permission(Scope.read_groups)
 @jsonp
 def get_group(group_id):
+    require_group_admin_for_customer_views()
     group = Group.find_by_id(group_id)
 
     if group:
@@ -64,7 +71,7 @@ def get_group(group_id):
 
 @api.route('/group/<group_id>/users', methods=['OPTIONS', 'GET'])
 @cross_origin()
-@permission(Scope.read_groups)
+@permission(Scope.admin_groups)
 @jsonp
 def get_group_users(group_id):
     if not Group.find_by_id(group_id):
@@ -91,6 +98,7 @@ def get_group_users(group_id):
 @permission(Scope.read_groups)
 @jsonp
 def list_groups():
+    require_group_admin_for_customer_views()
     query = qb.groups.from_params(request.args)
     total = Group.count(query)
     paging = Page.from_params(request.args, total)

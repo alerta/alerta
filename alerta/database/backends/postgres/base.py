@@ -686,11 +686,12 @@ class Backend(Database):
 
     # ENVIRONMENTS
 
-    def get_environments(self, query=None, page=1, page_size=1000):
+    def get_environments(self, query=None, page=1, page_size=1000, customers=None):
         # Get distinct environments from page
-        select = """SELECT DISTINCT environment FROM alerts order by environment ASC"""
+        where = 'WHERE customer=ANY(%(customers)s)' if customers else ''
+        select = f"""SELECT DISTINCT environment FROM alerts {where} order by environment ASC"""
 
-        environments = self._fetchall(select, {}, limit=page_size, offset=(page - 1) * page_size)
+        environments = self._fetchall(select, {'customers': customers}, limit=page_size, offset=(page - 1) * page_size)
 
         # Extend information from given environments
         query = query or Query()
@@ -734,7 +735,7 @@ class Backend(Database):
 
     # SERVICES
 
-    def get_services(self, query=None, topn=1000):
+    def get_services(self, query=None, topn=1000, customers=None):
         query = query or Query()
         select = """
             SELECT environment, svc, severity, status, count(1) FROM alerts, UNNEST(service) svc
@@ -755,8 +756,9 @@ class Backend(Database):
             if not row.severity and not row.status:
                 total_count[(row.environment, row.svc)] = row.count
 
-        select = """SELECT DISTINCT environment, svc FROM alerts, UNNEST(service) svc"""
-        services = self._fetchall(select, {})
+        where = 'WHERE customer=ANY(%(customers)s)' if customers else ''
+        select = f"""SELECT DISTINCT environment, svc FROM alerts, UNNEST(service) svc {where}"""
+        services = self._fetchall(select, {'customers': customers})
         return [
             {
                 'environment': s.environment,
