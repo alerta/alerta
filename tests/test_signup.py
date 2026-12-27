@@ -1,5 +1,7 @@
 import json
+import logging
 import unittest
+from unittest.mock import patch
 
 import jwt
 
@@ -89,3 +91,22 @@ class SignupTestCase(unittest.TestCase):
         user = json.loads(response.data.decode('utf-8'))['users'][0]
         self.assertNotEqual(user['id'], 'chosen-id')
         self.assertEqual((user['status'], user['text'], user['attributes']), ('active', 'ops', {'prefs': {'x': 1}}))
+
+
+class SignupWarningTestCase(unittest.TestCase):
+
+    def tearDown(self):
+        db.destroy()
+
+    def warnings(self, **config):
+        with patch.object(logging.getLogger('alerta.app'), 'warning') as warning:
+            create_app({'TESTING': True, 'AUTH_REQUIRED': True, **config})
+        return [call.args[0] for call in warning.call_args_list if 'Anyone can sign up' in call.args[0]]
+
+    def test_warning_when_signup_open_to_all(self):
+        self.assertEqual(len(self.warnings()), 1)
+
+    def test_no_warning_when_signup_restricted(self):
+        for config in [{'AUTH_REQUIRED': False}, {'SIGNUP_ENABLED': False}, {'ALLOWED_EMAIL_DOMAINS': ['example.com']},
+                       {'EMAIL_VERIFICATION': True}, {'AUTH_PROVIDER': 'github'}]:
+            self.assertEqual(self.warnings(**config), [], config)
