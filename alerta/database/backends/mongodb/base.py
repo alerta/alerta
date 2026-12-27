@@ -1298,8 +1298,12 @@ class Backend(Database):
         return response.matched_count > 0
 
     def delete_user(self, id):
-        response = self.get_db().users.delete_one({'_id': id})
-        return True if response.deleted_count == 1 else False
+        user = self.get_db().users.find_one_and_delete({'_id': id})
+        if not user:
+            return False
+        logins = [login for login in (user.get('login'), user.get('email')) if login]
+        self.get_db().keys.delete_many({'user': {'$in': logins}})
+        return True
 
     def set_email_hash(self, id, hash):
         return self.get_db().users.update_one(

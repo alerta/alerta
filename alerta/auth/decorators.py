@@ -55,6 +55,9 @@ def permission(scope=None):
                 key_info = ApiKey.verify_key(key)
                 if not key_info:
                     raise ApiError(f"API key parameter '{key}' is invalid", 401)
+                key_user = User.find_by_username(key_info.user)
+                if key_user and not key_user.is_active:
+                    raise ApiError(f'User {key_info.user} not active', 403)
                 g.user_id = None
                 g.login = key_info.user
                 g.customers = [key_info.customer] if key_info.customer else []
@@ -101,6 +104,12 @@ def permission(scope=None):
                 g.customers = jwt.customers
                 g.scopes = jwt.scopes  # type: List[Scope]
 
+                token_user = User.find_by_id(g.user_id) if g.user_id else None
+                if not token_user:
+                    raise ApiError('Token user does not exist', 401)
+                if not token_user.is_active:
+                    raise ApiError(f'User {token_user.login} not active', 403)
+
                 if not Permission.is_in_scope(scope, have_scopes=g.scopes):
                     raise ApiError(f'Missing required scope: {scope}', 403)
                 else:
@@ -116,6 +125,8 @@ def permission(scope=None):
                 roles = request.headers.get(proxy_roles_header, '').split(proxy_roles_header_sep)
 
                 user = get_proxy_user(username, roles)
+                if not user.is_active:
+                    raise BasicAuthError(f'User {user.login} not active', 403)
 
                 g.user_id = user.id
                 g.login = user.login
@@ -141,6 +152,9 @@ def permission(scope=None):
                 user = User.check_credentials(username, password)
                 if not user:
                     raise BasicAuthError('Authorization required', 401)
+
+                if not user.is_active:
+                    raise BasicAuthError(f'User {user.login} not active', 403)
 
                 if current_app.config['EMAIL_VERIFICATION'] and not user.email_verified:
                     raise BasicAuthError('email not verified', 401)
