@@ -20,6 +20,7 @@ def filter_params(**kwargs) -> list[tuple[str, str]]:
 
 
 def quote_id(value: str) -> str:
-    if value in ('', '.', '..'):
+    value = str(value)
+    if value in ('', '.', '..') or set(value) & set('/\\?#%'):
         raise ToolError(f'invalid id: {value!r}')
-    return quote(str(value), safe='')
+    return quote(value, safe='')
