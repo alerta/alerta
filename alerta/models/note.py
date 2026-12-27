@@ -8,6 +8,7 @@ from alerta.app import db
 from alerta.database.base import Query
 from alerta.models.enums import NoteType
 from alerta.utils.format import DateTime
+from alerta.utils.ids import valid_id
 from alerta.utils.response import absolute_url
 
 JSON = Dict[str, Any]
@@ -30,7 +31,7 @@ class Note:
     @classmethod
     def parse(cls, json: JSON) -> 'Note':
         return Note(
-            id=json.get('id', None),
+            id=valid_id(json.get('id')),
             text=json.get('status', None),
             user=json.get('status', None),
             attributes=json.get('attributes', dict()),

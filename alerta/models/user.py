@@ -9,6 +9,7 @@ from alerta.app import db
 from alerta.auth import utils
 from alerta.database.base import Query
 from alerta.models.group import Group
+from alerta.utils.ids import valid_id
 from alerta.utils.response import absolute_url
 
 JSON = Dict[str, Any]
@@ -63,7 +64,7 @@ class User:
         if not json.get('password'):
             raise ValueError('password not allowed to be empty')
         return User(
-            id=json.get('id', None),
+            id=valid_id(json.get('id')),
             name=json['name'],
             login=json.get('login', None) or json.get('email', None),
             password=utils.generate_password_hash(json['password']),

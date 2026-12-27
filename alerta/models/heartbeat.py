@@ -11,6 +11,7 @@ from strenum import StrEnum
 from alerta.app import db
 from alerta.database.base import Query
 from alerta.utils.format import DateTime
+from alerta.utils.ids import valid_id
 from alerta.utils.response import absolute_url
 
 JSON = Dict[str, Any]
@@ -81,7 +82,7 @@ class Heartbeat:
             raise ValueError('customer must not be an empty string')
 
         return Heartbeat(
-            id=json.get('id', None),
+            id=valid_id(json.get('id')),
             origin=json.get('origin', None),
             tags=json.get('tags', list()),
             attributes=json.get('attributes', dict()),
