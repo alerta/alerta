@@ -7,7 +7,8 @@ from flask import (Response, current_app, make_response, render_template,
                    request)
 from flask_cors import cross_origin
 
-from alerta.auth.utils import create_token, get_customers, not_authorized
+from alerta.auth.utils import (allowed_origin, create_token, get_customers,
+                               not_authorized)
 from alerta.exceptions import ApiError
 from alerta.models.permission import Permission
 from alerta.models.user import User
@@ -70,7 +71,11 @@ def saml_redirect_to_idp():
 @auth.route('/auth/saml', methods=['OPTIONS', 'POST'])
 @cross_origin(supports_credentials=True)
 def saml_response_from_idp():
-    origin = request.form['RelayState']
+    origin = allowed_origin(request.form.get('RelayState'))
+    if not origin:
+        current_app.logger.warning(f"SAML2 RelayState {request.form.get('RelayState')!r} is not an allowed web UI origin")
+        message = {'status': 'error', 'message': 'Login was not started from an allowed web UI address'}
+        return render_template('auth/saml2.html', message=message, origin=None), 400
 
     authn_response = saml_client().parse_authn_request_response(
         xmlstr=request.form['SAMLResponse'],
@@ -91,7 +96,7 @@ def saml_response_from_idp():
         try:
             user = user.create()
         except Exception as e:
-            ApiError(str(e), 500)
+            raise ApiError(str(e), 500)
 
     if user.status != 'active':
         raise ApiError(f'User {email} is not active', 403)
