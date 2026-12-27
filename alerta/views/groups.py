@@ -3,6 +3,7 @@ from flask_cors import cross_origin
 
 from alerta.app import qb
 from alerta.auth.decorators import permission
+from alerta.auth.scopes import require_scopes, scopes_for
 from alerta.exceptions import ApiError
 from alerta.models.enums import Scope
 from alerta.models.group import Group, GroupUsers
@@ -12,6 +13,14 @@ from alerta.utils.paging import Page
 from alerta.utils.response import jsonp
 
 from . import api
+
+GROUP_SCOPE_MESSAGE = "Group gives scope '{}' not in existing scopes: {}"
+
+
+def require_group_in_scope(name) -> None:
+    if not isinstance(name, str):
+        raise ApiError('group name must be a string', 400)
+    require_scopes(scopes_for([], [name]), GROUP_SCOPE_MESSAGE)
 
 
 @api.route('/group', methods=['OPTIONS', 'POST'])
@@ -23,6 +32,8 @@ def create_group():
         group = Group.parse(request.json)
     except ValueError as e:
         raise ApiError(str(e), 400)
+
+    require_group_in_scope(group.name)
 
     try:
         group = group.create()
@@ -116,15 +127,23 @@ def update_group(group_id):
     if not request.json:
         raise ApiError('nothing to change', 400)
 
+    changes = {k: v for k, v in request.json.items() if k in ('name', 'text')}
+    if not changes:
+        raise ApiError('nothing to change', 400)
+
     group = Group.find_by_id(group_id)
 
     if not group:
         raise ApiError('not found', 404)
 
+    require_group_in_scope(group.name)
+    if 'name' in changes:
+        require_group_in_scope(changes['name'])
+
     admin_audit_trail.send(current_app._get_current_object(), event='group-updated', message='', user=g.login,
                            customers=g.customers, scopes=g.scopes, resource_id=group.id, type='group', request=request)
 
-    updated = group.update(**request.json)
+    updated = group.update(**changes)
     if updated:
         return jsonify(status='ok', group=updated.serialize)
     else:
@@ -139,6 +158,8 @@ def add_user_to_group(group_id, user_id):
     group = Group.find_by_id(group_id)
     if not group:
         raise ApiError('not found', 404)
+
+    require_group_in_scope(group.name)
 
     user = User.find_by_id(user_id)
     if not user:
@@ -162,6 +183,8 @@ def remove_user_from_group(group_id, user_id):
     if not group:
         raise ApiError('not found', 404)
 
+    require_group_in_scope(group.name)
+
     user = User.find_by_id(user_id)
     if not user:
         raise ApiError('invalid user', 400)
@@ -184,6 +207,8 @@ def delete_group(group_id):
 
     if not group:
         raise ApiError('not found', 404)
+
+    require_group_in_scope(group.name)
 
     admin_audit_trail.send(current_app._get_current_object(), event='group-deleted', message='', user=g.login,
                            customers=g.customers, scopes=g.scopes, resource_id=group.id, type='group', request=request)

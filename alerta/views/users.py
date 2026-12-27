@@ -1,18 +1,29 @@
+from typing import List
+
 from flask import current_app, g, jsonify, request
 from flask_cors import cross_origin
 
 from alerta.app import qb
 from alerta.auth.decorators import permission
+from alerta.auth.scopes import require_scopes, scopes_for
 from alerta.auth.utils import not_authorized
 from alerta.exceptions import ApiError
 from alerta.models.enums import Scope
-from alerta.models.permission import Permission
 from alerta.models.user import User
 from alerta.utils.audit import admin_audit_trail, write_audit_trail
 from alerta.utils.paging import Page
 from alerta.utils.response import jsonp
 
 from . import api
+
+USER_UPDATE_FIELDS = ('name', 'login', 'password', 'email', 'status', 'roles', 'role', 'attributes', 'text', 'email_verified')
+TARGET_SCOPE_MESSAGE = "User has scope '{}' not in existing scopes: {}"
+
+
+def require_target_in_scope(user: User) -> List[str]:
+    groups = [group.name for group in user.get_groups()]
+    require_scopes(scopes_for([user.login, user.email], user.roles + groups), TARGET_SCOPE_MESSAGE)
+    return groups
 
 
 @api.route('/user', methods=['OPTIONS', 'POST'])
@@ -36,11 +47,7 @@ def create_user():
     if User.find_by_username(username=user.email):
         raise ApiError('user with that email already exists', 409)
 
-    want_scopes = Permission.lookup(login=user.email, roles=user.roles)
-    for want_scope in want_scopes:
-        if not Permission.is_in_scope(want_scope, have_scopes=g.scopes):
-            raise ApiError("Requested scope '{}' not in existing scopes: {}".format(
-                want_scope, ','.join(g.scopes)), 403)
+    require_scopes(scopes_for([user.login, user.email], user.roles))
 
     try:
         user = user.create()
@@ -174,20 +181,30 @@ def update_user(user_id):
     if not user:
         raise ApiError('not found', 404)
 
-    if request.json.get('email'):
-        user_by_email = User.find_by_email(request.json['email'])
+    changes = {k: v for k, v in request.json.items() if k in USER_UPDATE_FIELDS}
+    if 'role' in changes:
+        changes['roles'] = [changes.pop('role')]
+    if changes.get('roles') is None:
+        changes.pop('roles', None)
+    elif not isinstance(changes['roles'], list) or not all(isinstance(r, str) for r in changes['roles']):
+        raise ApiError('roles must be a list of strings', 400)
+    if not changes:
+        raise ApiError('nothing to change', 400)
+    for field in ('login', 'email'):
+        if changes.get(field) is not None and not isinstance(changes[field], str):
+            raise ApiError(f'{field} must be a string', 400)
+
+    if changes.get('email'):
+        user_by_email = User.find_by_email(changes['email'])
         if user_by_email and user_by_email.id != user.id:
             raise ApiError('user with that email already exists', 409)
 
-    if request.json.get('roles'):
-        want_scopes = Permission.lookup(login='', roles=request.json['roles'])
-        for want_scope in want_scopes:
-            if not Permission.is_in_scope(want_scope, have_scopes=g.scopes):
-                raise ApiError("Requested scope '{}' not in existing scopes: {}".format(
-                    want_scope, ','.join(g.scopes)), 403)
+    groups = require_target_in_scope(user)
+    roles = changes.get('roles', user.roles)
+    require_scopes(scopes_for([changes.get('login'), changes.get('email'), user.login, user.email], roles + groups))
 
     try:
-        updated = user.update(**request.json)
+        updated = user.update(**changes)
     except ValueError as e:
         raise ApiError(str(e), 400)
 
@@ -268,6 +285,8 @@ def update_user_attributes(user_id):
     if not user:
         raise ApiError('not found', 404)
 
+    require_target_in_scope(user)
+
     admin_audit_trail.send(current_app._get_current_object(), event='user-attributes-updated', message='', user=g.login,
                            customers=g.customers, scopes=g.scopes, resource_id=user.id, type='user', request=request)
 
@@ -310,6 +329,8 @@ def delete_user(user_id):
 
     if not user:
         raise ApiError('not found', 404)
+
+    require_target_in_scope(user)
 
     admin_audit_trail.send(current_app._get_current_object(), event='user-deleted', message='', user=g.login,
                            customers=g.customers, scopes=g.scopes, resource_id=user.id, type='user', request=request)

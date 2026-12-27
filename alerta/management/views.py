@@ -1,5 +1,6 @@
 import datetime
 import os
+import re
 import time
 
 from flask import (Response, current_app, g, jsonify, render_template, request,
@@ -34,6 +35,30 @@ switches = [
 total_alert_gauge = Gauge('alerts', 'total', 'Total alerts', 'Total number of alerts in the database')
 
 started = time.time() * 1000
+
+REDACTED = '********'
+SECRET_NAME = re.compile(r'SECRET|PASSWORD|PASSWD|TOKEN|KEY|CREDENTIAL|PRIVATE|WEBHOOK', re.IGNORECASE)
+SECRET_NAMES = {'HTTP_AUTHORIZATION', 'HTTP_COOKIE'}
+NOT_SECRET_NAMES = {
+    'API_KEY_EXPIRE_DAYS', 'TOKEN_EXPIRE_DAYS', 'KEYCLOAK_URL', 'KEYCLOAK_REALM', 'ALLOWED_KEYCLOAK_ROLES',
+    'OIDC_TOKEN_AUTH_METHODS', 'OIDC_VERIFY_TOKEN', 'OIDC_ACCEPT_ACCESS_TOKENS', 'OIDC_ACCESS_TOKEN_AUDIENCE',
+    'CORS_SUPPORTS_CREDENTIALS', 'SSL_KEY_FILE'
+}
+SECRET_VALUES = [
+    (re.compile(r'(\w://[^/@:\s]*:)[^@\s]*@'), r'\1' + REDACTED + '@'),
+    (re.compile(r'(api-key=)[^&\s\'"]+', re.IGNORECASE), r'\1' + REDACTED),
+    (re.compile(r'''(['"][^'"]*(?:secret|password|passwd|token|key|credential|private)[^'"]*['"]\s*:\s*)(?:'[^']*'|"[^"]*")''',
+                re.IGNORECASE), r"\1'" + REDACTED + "'"),
+]
+
+
+def redact(name, value) -> str:
+    if name in SECRET_NAMES or (name not in NOT_SECRET_NAMES and SECRET_NAME.search(name)):
+        return REDACTED
+    value = str(value)
+    for pattern, replacement in SECRET_VALUES:
+        value = pattern.sub(replacement, value)
+    return value
 
 
 def version_info():
@@ -81,22 +106,23 @@ def manifest():
 
 @mgmt.route('/management/properties', methods=['OPTIONS', 'GET'])
 @cross_origin()
-@permission(Scope.admin_management)
+@permission(Scope.admin)
 def properties():
 
     properties = ''
 
     for k, v in request.environ.items():
-        properties += f'{k}: {v}\n'
+        properties += f'{k}: {redact(k, v)}\n'
 
     for k, v in os.environ.items():
-        properties += f'{k}: {v}\n'
+        properties += f'{k}: {redact(k, v)}\n'
 
     for k, v in current_app.__dict__.items():
-        properties += f'{k}: {v}\n'
+        if k != 'config':
+            properties += f'{k}: {redact(k, v)}\n'
 
     for k, v in current_app.config.items():
-        properties += f'{k}: {v}\n'
+        properties += f'{k}: {redact(k, v)}\n'
 
     return Response(properties, content_type='text/plain')
 
