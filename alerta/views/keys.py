@@ -38,6 +38,9 @@ def create_key():
     except ValueError as e:
         raise ApiError(str(e), 400)
 
+    if request.json.get('key') and not is_key_admin():
+        raise ApiError("not allowed to choose the 'key' of an API key", 403)
+
     if Scope.admin in g.scopes or Scope.admin_keys in g.scopes:
         key.user = key.user or g.login
     else:
@@ -79,7 +82,7 @@ def get_key(key):
         key = ApiKey.find_by_id(key)
     else:
         user = g.get('login', None)
-        key = ApiKey.find_by_id(key, user)
+        key = ApiKey.find_by_id(key, user) if user else None
 
     if key:
         return jsonify(status='ok', total=1, key=key.serialize)
@@ -135,12 +138,14 @@ def update_key(key):
     if not request.json:
         raise ApiError('nothing to change', 400)
 
+    owner = None
     if not current_app.config['AUTH_REQUIRED']:
         key = ApiKey.find_by_id(key)
     elif Scope.admin in g.scopes or Scope.admin_keys in g.scopes:
         key = ApiKey.find_by_id(key)
     else:
-        key = ApiKey.find_by_id(key, user=g.login)
+        owner = g.get('login', None)
+        key = ApiKey.find_by_id(key, user=owner) if owner else None
 
     if not key:
         raise ApiError('not found', 404)
@@ -169,7 +174,7 @@ def update_key(key):
     admin_audit_trail.send(current_app._get_current_object(), event='apikey-updated', message='', user=g.login,
                            customers=g.customers, scopes=g.scopes, resource_id=key.id, type='apikey', request=request)
 
-    updated = key.update(**update)
+    updated = key.update(owner, **update)
     if updated:
         return jsonify(status='ok', key=updated.serialize)
     else:

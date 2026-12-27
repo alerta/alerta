@@ -283,6 +283,9 @@ class Database(Base):
     def get_key(self, key, user=None):
         raise NotImplementedError
 
+    def get_key_by_secret(self, key):
+        raise NotImplementedError
+
     def get_keys(self, query=None, page=None, page_size=None):
         raise NotImplementedError
 
@@ -292,13 +295,13 @@ class Database(Base):
     def get_keys_count(self, query=None):
         raise NotImplementedError
 
-    def update_key(self, key, **kwargs):
+    def update_key(self, id, owner=None, **kwargs):
         raise NotImplementedError
 
-    def update_key_last_used(self, key):
+    def update_key_last_used(self, id):
         raise NotImplementedError
 
-    def delete_key(self, key):
+    def delete_key(self, id):
         raise NotImplementedError
 
     # USERS

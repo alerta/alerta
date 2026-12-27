@@ -149,23 +149,23 @@ class ApiKey:
         """
         return [ApiKey.from_db(key) for key in db.get_keys_by_user(user)]
 
-    def update(self, **kwargs) -> 'ApiKey':
+    def update(self, owner: str = None, **kwargs) -> 'ApiKey':
         if isinstance(kwargs.get('expireTime'), str):
             kwargs['expireTime'] = DateTime.parse(kwargs['expireTime'])
         if kwargs.get('expireTime') is None:
             kwargs.pop('expireTime', None)
-        return ApiKey.from_db(db.update_key(self.key, **kwargs))
+        return ApiKey.from_db(db.update_key(self.id, owner, **kwargs))
 
     def delete(self) -> bool:
         """
         Delete an API key.
         """
-        return db.delete_key(self.key)
+        return db.delete_key(self.id)
 
     @staticmethod
     def verify_key(key: str) -> Optional['ApiKey']:
-        key_info = ApiKey.from_db(db.get_key(key))
+        key_info = ApiKey.from_db(db.get_key_by_secret(key))
         if key_info and key_info.expire_time > datetime.utcnow():
-            db.update_key_last_used(key)
+            db.update_key_last_used(key_info.id)
             return key_info
         return None
