@@ -242,6 +242,8 @@ def complete_login(userinfo_endpoint, token_type, access_token, id_token, messag
     if not user:
         user = User(id=subject, name=name, login=login, password='', email=email,
                     roles=current_app.config['USER_ROLES'], text='', email_verified=email_verified)
+        if not email_verified:
+            user.roles = current_app.config['USER_ROLES']
         user.create()
     else:
         user.update(login=login, email=email, email_verified=email_verified)
@@ -255,12 +257,15 @@ def complete_login(userinfo_endpoint, token_type, access_token, id_token, messag
     if user.status != 'active':
         raise ApiError(f'User {login} is not active', 403)
 
-    if not_authorized('ALLOWED_OIDC_ROLES', roles) or not_authorized('ALLOWED_EMAIL_DOMAINS', groups=[user.domain]):
+    trusted_login = login if email_verified or login != email else ''
+    domain = user.domain if email_verified else None
+
+    if not_authorized('ALLOWED_OIDC_ROLES', roles) or not_authorized('ALLOWED_EMAIL_DOMAINS', groups=[domain]):
         raise ApiError(f'User {login} is not authorized', 403)
     user.update_last_login()
 
-    scopes = Permission.lookup(login, roles=roles)
-    customers = get_customers(login, groups=groups + ([user.domain] if user.domain else []))
+    scopes = Permission.lookup(trusted_login, roles=roles)
+    customers = get_customers(trusted_login, groups=groups + ([domain] if domain else []))
 
     auth_audit_trail.send(current_app._get_current_object(), event='openid-login', message=message,
                           user=login, customers=customers, scopes=scopes, **custom_claims,
