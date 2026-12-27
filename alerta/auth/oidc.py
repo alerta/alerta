@@ -216,8 +216,10 @@ def complete_login(userinfo_endpoint, token_type, access_token, id_token, messag
     username = userinfo.get('preferred_username') or id_token.get('preferred_username')
     nickname = userinfo.get('nickname') or id_token.get('nickname')
     email = userinfo.get('email') or id_token.get('email')
-    email_verified = userinfo.get('email_verified', id_token.get('email_verified', bool(email)))
-    email_verified = True if email_verified == 'true' else email_verified  # Cognito returns string boolean
+    email_verified = userinfo.get('email_verified', id_token.get('email_verified'))
+    if email_verified is None:
+        email_verified = current_app.config['OIDC_ASSUME_EMAIL_VERIFIED']
+    email_verified = bool(email) and email_verified in (True, 'true')  # Cognito returns string boolean
     picture = userinfo.get('picture') or id_token.get('picture')
 
     role_claim = current_app.config['OIDC_ROLE_CLAIM']
@@ -231,10 +233,11 @@ def complete_login(userinfo_endpoint, token_type, access_token, id_token, messag
     if not login:
         raise ApiError("Must support one of the following OpenID claims: 'preferred_username', 'nickname' or 'email'", 400)
 
-    if current_app.config['OIDC_LINK_USER_EMAIL'] and email and email_verified:
+    user = User.find_by_id(id=subject)
+    if not user and current_app.config['OIDC_LINK_USER_EMAIL'] and email:
         user = User.find_by_email(email=email)
-    else:
-        user = User.find_by_id(id=subject)
+        if user and not email_verified:
+            raise ApiError(f'User {login} cannot be linked to the account for {email}: the identity provider did not verify the e-mail address', 403)
 
     if not user:
         user = User(id=subject, name=name, login=login, password='', email=email,

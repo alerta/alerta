@@ -354,7 +354,7 @@ class AuthProvidersTestCase(unittest.TestCase):
         self.assertEqual(claims.provider, 'openid', claims)
         # self.assertEqual(claims.roles, ['user'], claims)
         self.assertEqual(claims.scopes, ['read', 'write'], claims)
-        self.assertEqual(claims.email_verified, True, claims)
+        self.assertEqual(claims.email_verified, False, claims)
         self.assertEqual(claims.customers, ['Alerta IO'], claims)
 
         token_endpoint_request = m.request_history[2]
@@ -593,7 +593,7 @@ class AuthProvidersTestCase(unittest.TestCase):
         self.assertEqual(claims.provider, 'azure', claims)
         # self.assertEqual(claims.roles, ['user'], claims)
         self.assertEqual(claims.scopes, ['read', 'write'], claims)
-        self.assertEqual(claims.email_verified, True, claims)
+        self.assertEqual(claims.email_verified, False, claims)
         self.assertEqual(claims.customers, ['Hotmail'], claims)
 
         token_endpoint_request = m.request_history[2]
