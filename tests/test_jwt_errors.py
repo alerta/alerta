@@ -3,7 +3,7 @@ import unittest
 
 import jwt
 
-from alerta.app import create_app, db
+from alerta.app import create_app, db, plugins
 
 
 class JwtErrorsTestCase(unittest.TestCase):
@@ -13,6 +13,7 @@ class JwtErrorsTestCase(unittest.TestCase):
         self.client = self.app.test_client()
 
     def tearDown(self):
+        plugins.plugins.clear()
         db.destroy()
 
     def token(self, key='jwt-test-secret-key-0123456789abcdef', algorithm='HS256', headers=None, **claims):

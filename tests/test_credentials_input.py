@@ -1,6 +1,6 @@
 import unittest
 
-from alerta.app import create_app, db
+from alerta.app import create_app, db, plugins
 from alerta.models.enums import Scope
 from alerta.models.key import ApiKey
 
@@ -22,6 +22,7 @@ class CredentialsInputTestCase(unittest.TestCase):
         self.admin_id = self.client.get('/users', headers=self.admin()).json['users'][0]['id']
 
     def tearDown(self):
+        plugins.plugins.clear()
         db.destroy()
 
     def admin(self):

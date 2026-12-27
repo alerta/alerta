@@ -1,6 +1,6 @@
 import unittest
 
-from alerta.app import create_app, db
+from alerta.app import create_app, db, plugins
 
 
 class JsonpTestCase(unittest.TestCase):
@@ -10,6 +10,7 @@ class JsonpTestCase(unittest.TestCase):
         self.client = self.app.test_client()
 
     def tearDown(self):
+        plugins.plugins.clear()
         db.destroy()
 
     def test_callback_is_ignored(self):

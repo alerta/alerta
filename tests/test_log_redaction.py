@@ -3,7 +3,7 @@ import json
 import logging
 import unittest
 
-from alerta.app import create_app, db
+from alerta.app import create_app, db, plugins
 from alerta.models.enums import Scope
 from alerta.models.key import ApiKey
 from alerta.utils.audit import AuditTrail
@@ -34,6 +34,7 @@ class LogRedactionTestCase(unittest.TestCase):
 
     def tearDown(self):
         logging.root.removeHandler(self.handler)
+        plugins.plugins.clear()
         db.destroy()
 
     def test_json_log_redacts_secrets(self):

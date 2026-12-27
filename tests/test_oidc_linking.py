@@ -3,7 +3,7 @@ from unittest.mock import MagicMock, patch
 
 import jwt
 
-from alerta.app import create_app, db
+from alerta.app import create_app, db, plugins
 from alerta.auth import oidc
 from alerta.exceptions import ApiError
 from alerta.models.user import User
@@ -23,6 +23,7 @@ class OidcLinkingTestCase(unittest.TestCase):
         }
 
     def tearDown(self):
+        plugins.plugins.clear()
         db.destroy()
 
     def login(self, userinfo, **config):

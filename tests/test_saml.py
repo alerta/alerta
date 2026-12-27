@@ -4,7 +4,7 @@ import unittest
 from unittest.mock import MagicMock, patch
 
 import alerta.auth
-from alerta.app import create_app, db
+from alerta.app import create_app, db, plugins
 from alerta.auth import auth
 from alerta.auth.utils import allowed_origin, url_origin
 from alerta.exceptions import ApiError
@@ -57,6 +57,7 @@ class SamlTestCase(unittest.TestCase):
         })
 
     def tearDown(self):
+        plugins.plugins.clear()
         db.destroy()
 
     def acs(self, relay_state=None):

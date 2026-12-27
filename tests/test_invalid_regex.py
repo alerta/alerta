@@ -1,7 +1,7 @@
 import unittest
 from urllib.parse import quote
 
-from alerta.app import create_app, db
+from alerta.app import create_app, db, plugins
 
 INVALID = quote('([')
 
@@ -15,6 +15,7 @@ class InvalidRegexTestCase(unittest.TestCase):
         self.assertEqual(self.client.post('/alert', json=alert).status_code, 201)
 
     def tearDown(self):
+        plugins.plugins.clear()
         db.destroy()
 
     def test_invalid_regex_is_bad_request(self):

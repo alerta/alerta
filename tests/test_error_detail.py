@@ -4,7 +4,7 @@ from unittest.mock import patch
 import psycopg2
 import pymongo.errors
 
-from alerta.app import create_app, db
+from alerta.app import create_app, db, plugins
 from alerta.models.enums import Scope
 from alerta.models.key import ApiKey
 
@@ -28,6 +28,7 @@ class ErrorDetailTestCase(unittest.TestCase):
             self.headers = {name: {'Authorization': f'Key {key.create().key}'} for name, key in keys.items()}
 
     def tearDown(self):
+        plugins.plugins.clear()
         db.destroy()
 
     def test_database_error_text_not_returned(self):
