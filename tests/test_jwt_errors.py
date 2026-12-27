@@ -28,7 +28,10 @@ class JwtErrorsTestCase(unittest.TestCase):
         return self.client.get('/alerts', headers={'Authorization': f'Bearer {token}'})
 
     def test_valid_token(self):
-        self.assertEqual(self.get(self.token()).status_code, 200)
+        from alerta.models.user import User
+        with self.app.test_request_context('/'):
+            user = User(name='U1', login='u1@example.com', email='u1@example.com', password='U1-pass-word', roles=['user'], text='').create()
+        self.assertEqual(self.get(self.token(sub=user.id)).status_code, 200)
 
     def test_malformed_or_forged_token_is_401(self):
         now = datetime.datetime.utcnow()
