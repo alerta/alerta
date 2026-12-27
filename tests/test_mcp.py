@@ -46,12 +46,17 @@ class QuoteIdTestCase(unittest.TestCase):
     def test_plain_id_unchanged(self):
         assert quote_id('8f2b3c4d-1234-5678-9abc-def012345678') == '8f2b3c4d-1234-5678-9abc-def012345678'
 
-    def test_reserved_characters_quoted(self):
-        assert quote_id('../_bulk/alerts') == '..%2F_bulk%2Falerts'
-        assert quote_id('x?status=closed#y') == 'x%3Fstatus%3Dclosed%23y'
+    def test_other_characters_quoted(self):
+        assert quote_id('my-host:disk_1.2') == 'my-host%3Adisk_1.2'
+        assert quote_id('auth0|abc def') == 'auth0%7Cabc%20def'
 
     def test_dot_segments_rejected(self):
         for value in ('', '.', '..'):
+            with pytest.raises(ToolError):
+                quote_id(value)
+
+    def test_path_query_and_escape_characters_rejected(self):
+        for value in ('../_bulk/alerts', 'x/../../keys', 'a\\b', 'x?status=closed', 'x#y', '%2e%2e', 'x%2F..%2Fkeys'):
             with pytest.raises(ToolError):
                 quote_id(value)
 
@@ -977,9 +982,10 @@ async def test_alert_id_cannot_traverse_to_bulk_delete():
     mock = _make_mock_client()
     with _patch_get_client(mock):
         from alerta.mcp.tools.alerts import delete_alert
-        await delete_alert('../_bulk/alerts')
+        with pytest.raises(ToolError):
+            await delete_alert('../_bulk/alerts')
 
-    mock.delete.assert_called_once_with('/alert/..%2F_bulk%2Falerts')
+    mock.delete.assert_not_called()
 
 
 @pytest.mark.asyncio
@@ -998,9 +1004,11 @@ async def test_resource_id_quoted():
     mock = _make_mock_client()
     with _patch_get_client(mock):
         from alerta.mcp.resources import alert_resource
-        await alert_resource('abc?status=closed')
+        await alert_resource('my-host:disk_1.2')
+        with pytest.raises(ToolError):
+            await alert_resource('abc?status=closed')
 
-    mock.get.assert_called_once_with('/alert/abc%3Fstatus%3Dclosed')
+    mock.get.assert_called_once_with('/alert/my-host%3Adisk_1.2')
 
 
 # --- Server ---
