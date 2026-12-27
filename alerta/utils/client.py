@@ -3,13 +3,19 @@ import json
 import os
 import uuid
 from http.client import HTTPConnection
-from urllib.parse import urlencode
+from urllib.parse import quote, urlencode
 
 import requests
 from requests.auth import AuthBase, HTTPBasicAuth
 from requests_hawk import HawkAuth
 
 from alerta.utils.collections import merge
+
+
+def path_id(id: str) -> str:
+    if id in ('', '.', '..') or set(id) & set('/\\?#%'):
+        raise ValueError(f'invalid id: {id!r}')
+    return quote(id, safe='')
 
 
 class Client:
@@ -54,10 +60,10 @@ class Client:
             'text': text,
             'timeout': timeout
         }
-        return self.http.put(f'/alert/{id}/action', data)
+        return self.http.put(f'/alert/{path_id(id)}/action', data)
 
     def delete_alert(self, id):
-        return self.http.delete(f'/alert/{id}')
+        return self.http.delete(f'/alert/{path_id(id)}')
 
 
 class ApiKeyAuth(AuthBase):

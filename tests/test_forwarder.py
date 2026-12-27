@@ -1,5 +1,6 @@
 import json
 import unittest
+from unittest.mock import patch
 from uuid import uuid4
 
 import requests_mock
@@ -272,6 +273,41 @@ class ForwarderTestCase(unittest.TestCase):
         self.assertEqual(data['status'], 'ok')
 
         self.assertEqual(m.called, False)
+
+    @requests_mock.mock()
+    def test_forwarded_alert_id_is_encoded(self, m):
+        m.register_uri(requests_mock.ANY, requests_mock.ANY, text='{"status": "ok"}')
+        headers = {'Authorization': f'Key {self.api_key.key}'}
+
+        response = self.client.post('/alert', json={**self.warn_alert, 'id': 'my-host:disk_1.2'}, headers=headers)
+        self.assertEqual(response.status_code, 201, response.data)
+        response = self.client.put('/alert/my-host:disk_1.2/action', json={'action': 'ack'}, headers=headers)
+        self.assertEqual(response.status_code, 200, response.data)
+        response = self.client.delete('/alert/my-host:disk_1.2', headers=headers)
+        self.assertEqual(response.status_code, 200, response.data)
+
+        self.assertEqual([(r.method, r.url) for r in m.request_history if r.method != 'POST'], [
+            ('PUT', 'http://localhost:9000/alert/my-host%3Adisk_1.2/action'),
+            ('PUT', 'http://localhost:9001/alert/my-host%3Adisk_1.2/action'),
+            ('PUT', 'http://localhost:9003/alert/my-host%3Adisk_1.2/action'),
+            ('DELETE', 'http://localhost:9002/alert/my-host%3Adisk_1.2'),
+            ('DELETE', 'http://localhost:9003/alert/my-host%3Adisk_1.2'),
+        ])
+
+    @requests_mock.mock()
+    def test_unsafe_alert_id_is_not_forwarded(self, m):
+        m.register_uri(requests_mock.ANY, requests_mock.ANY, text='{"status": "ok"}')
+        headers = {'Authorization': f'Key {self.api_key.key}'}
+
+        with patch('alerta.models.alert.valid_id', side_effect=lambda id: id):
+            response = self.client.post('/alert', json={**self.warn_alert, 'id': 'abcdefgh/../../user/x'}, headers=headers)
+        self.assertEqual(response.status_code, 201, response.data)
+        response = self.client.put('/alert/abcdefgh/action', json={'action': 'ack'}, headers=headers)
+        self.assertEqual(response.status_code, 200, response.data)
+        response = self.client.delete('/alert/abcdefgh', headers=headers)
+        self.assertEqual(response.status_code, 200, response.data)
+
+        self.assertEqual([(r.method, r.url) for r in m.request_history if r.method != 'POST'], [])
 
     def test_do_not_forward(self):
         # check forwarding rule for remote
