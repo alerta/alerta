@@ -1181,9 +1181,15 @@ class Backend(Database):
 
     def delete_user(self, id):
         delete = """
-            DELETE FROM users
-            WHERE id=%s
-            RETURNING id
+            WITH deleted AS (
+                DELETE FROM users
+                WHERE id=%s
+                RETURNING id, login, email
+            ), deleted_keys AS (
+                DELETE FROM keys
+                WHERE "user" IN (SELECT login FROM deleted UNION SELECT email FROM deleted)
+            )
+            SELECT id FROM deleted
         """
         return self._deleteone(delete, (id,), returning=True)
 

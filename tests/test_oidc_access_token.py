@@ -8,6 +8,8 @@ from cryptography.hazmat.primitives.asymmetric import rsa
 from jwt.algorithms import RSAAlgorithm  # type: ignore
 
 from alerta.app import create_app, db
+from alerta.models.enums import Scope
+from alerta.models.key import ApiKey
 from alerta.models.token import Jwt
 
 ISSUER = 'https://sso.example.com/realms/ops'
@@ -147,3 +149,28 @@ class OidcAccessTokenTestCase(unittest.TestCase):
         response = self.exchange(m, self.access_token())
         self.assertEqual(response.status_code, 401, response.json)
         self.assertIn('Token verification failed', response.json['message'])
+
+    @requests_mock.mock()
+    def test_alerta_token_follows_the_linked_user(self, m):
+        m.get(f'{ISSUER}/.well-known/openid-configuration', json=self.discovery)
+        self.app = create_app(self.config)
+        from alerta.models.user import User
+        with self.app.test_request_context('/'):
+            self.app.preprocess_request()
+            User(id='local-id', name='Alice', login='alice', password='', email='alice@example.com',
+                 roles=['user'], text='', email_verified=True).create()
+            admin = {'Authorization': 'Key ' + ApiKey(user='admin@alerta.io', scopes=[Scope.admin, Scope.read, Scope.write], text='a').create().key}
+
+        response = self.exchange(m, self.access_token())
+        self.assertEqual(response.status_code, 200, response.json)
+        with self.app.test_request_context():
+            claims = Jwt.parse(response.json['token'], verify=False)
+        self.assertEqual((claims.subject, claims.oid), ('f2b5a1c0', 'local-id'))
+
+        client = self.app.test_client()
+        bearer = {'Authorization': 'Bearer ' + response.json['token']}
+        self.assertEqual(client.get('/alerts', headers=bearer).status_code, 200)
+        self.assertEqual(client.put('/user/local-id', headers=admin, json={'status': 'inactive'}).status_code, 200)
+        self.assertEqual(client.get('/alerts', headers=bearer).status_code, 403)
+        self.assertEqual(client.delete('/user/local-id', headers=admin).status_code, 200)
+        self.assertEqual(client.get('/alerts', headers=bearer).status_code, 401)
