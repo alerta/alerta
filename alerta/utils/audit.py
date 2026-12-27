@@ -8,6 +8,7 @@ import requests
 from flask import Flask, g
 
 from alerta.utils.format import CustomJSONEncoder
+from alerta.utils.logging import redact, redacted_args, redacted_url
 
 audit_signals = blinker.Namespace()
 
@@ -80,12 +81,12 @@ class AuditTrail:
     def _fmt(app, category: str, event: str, message: str, user: str, customers: List[str], scopes: List[str],
              resource_id: str, type: str, request: Any, **extra: Any) -> str:
 
+        redact_secrets = app.config['AUDIT_LOG_REDACT']
+
         def get_redacted_data(r):
             data = r.get_json(silent=True)
-            if data and app.config['AUDIT_LOG_REDACT']:
-                for key in ('password', 'currentPassword'):
-                    if key in data:
-                        data[key] = '[REDACTED]'
+            if redact_secrets:
+                data = redact(data)
             if app.config['AUDIT_LOG_JSON']:
                 return data
             return json.dumps(data)
@@ -109,8 +110,8 @@ class AuditTrail:
                 'id': g.request_id if hasattr(g, 'request_id') else None,
                 'endpoint': request.endpoint,
                 'method': request.method,
-                'url': request.url,
-                'args': request.args.to_dict(),
+                'url': redacted_url(request.url) if redact_secrets else request.url,
+                'args': (redacted_args(request.args) if redact_secrets else request.args).to_dict(),
                 'data': get_redacted_data(request),
                 'remoteIp': request.remote_addr,
                 'userAgent': request.headers.get('User-Agent')
