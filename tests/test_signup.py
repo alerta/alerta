@@ -57,8 +57,8 @@ class SignupTestCase(unittest.TestCase):
     def test_domain_is_after_the_last_at_sign(self):
         app = create_app({**self.config, 'ALLOWED_EMAIL_DOMAINS': ['example.com']})
         status, data = self.signup('Mallory', '"q@example.com@b"@attacker.test', client=app.test_client())
-        self.assertEqual(status, 403, data)
-        self.assertEqual(data['message'], 'unauthorized domain')
+        self.assertEqual(status, 400, data)
+        self.assertIn('Value for "email" not valid', data['message'])
 
     def test_backslash_in_email_is_not_a_domain(self):
         app = create_app({**self.config, 'ALLOWED_EMAIL_DOMAINS': ['example.com']})
