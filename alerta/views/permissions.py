@@ -3,6 +3,7 @@ from flask_cors import cross_origin
 
 from alerta.app import qb
 from alerta.auth.decorators import permission
+from alerta.auth.scopes import require_scopes
 from alerta.exceptions import ApiError
 from alerta.models.enums import ADMIN_SCOPES, Scope
 from alerta.models.permission import Permission
@@ -11,6 +12,14 @@ from alerta.utils.paging import Page
 from alerta.utils.response import jsonp
 
 from . import api
+
+
+def builtin_roles():
+    return [
+        current_app.config['DEFAULT_ADMIN_ROLE'],
+        current_app.config['DEFAULT_USER_ROLE'],
+        current_app.config['DEFAULT_GUEST_ROLE']
+    ]
 
 
 @api.route('/perm', methods=['OPTIONS', 'POST'])
@@ -23,17 +32,10 @@ def create_perm():
     except ValueError as e:
         raise ApiError(str(e), 400)
 
-    if perm.match in [
-        current_app.config['DEFAULT_ADMIN_ROLE'],
-        current_app.config['DEFAULT_USER_ROLE'],
-        current_app.config['DEFAULT_GUEST_ROLE']
-    ]:
+    if perm.match in builtin_roles():
         raise ApiError(f'{perm.match} role already exists', 409)
 
-    for want_scope in perm.scopes:
-        if not Permission.is_in_scope(want_scope, have_scopes=g.scopes):
-            raise ApiError("Requested scope '{}' not in existing scopes: {}".format(
-                want_scope, ','.join(g.scopes)), 403)
+    require_scopes(perm.scopes)
 
     try:
         perm = perm.create()
@@ -137,7 +139,13 @@ def update_perm(perm_id):
     if not request.json:
         raise ApiError('nothing to change', 400)
 
-    for s in request.json.get('scopes', []):
+    changes = {k: v for k, v in request.json.items() if k in ('match', 'scopes')}
+    if not changes:
+        raise ApiError('nothing to change', 400)
+
+    if 'scopes' in changes and not isinstance(changes['scopes'], list):
+        raise ApiError('scopes must be a list', 400)
+    for s in changes.get('scopes', []):
         if s not in Scope.find_all():
             raise ApiError(f"'{s}' is not a valid Scope", 400)
 
@@ -146,10 +154,16 @@ def update_perm(perm_id):
     if not perm:
         raise ApiError('not found', 404)
 
+    if changes.get('match', perm.match) != perm.match and changes['match'] in builtin_roles():
+        raise ApiError(f"{changes['match']} role already exists", 409)
+
+    require_scopes(perm.scopes, "Permission has scope '{}' not in existing scopes: {}")
+    require_scopes(changes.get('scopes', []))
+
     admin_audit_trail.send(current_app._get_current_object(), event='permission-updated', message='', user=g.login,
                            customers=g.customers, scopes=g.scopes, resource_id=perm.id, type='permission', request=request)
 
-    updated = perm.update(**request.json)
+    updated = perm.update(**changes)
     if updated:
         return jsonify(status='ok', permission=updated.serialize)
     else:
