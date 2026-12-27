@@ -1,5 +1,7 @@
+import re
 from datetime import datetime, timedelta
-from typing import TYPE_CHECKING, Any, List, cast
+from typing import TYPE_CHECKING, Any, List, Optional, cast
+from urllib.parse import urlsplit
 from uuid import uuid4
 
 from flask import current_app, request
@@ -70,6 +72,59 @@ def create_token(user_id: str, name: str, login: str, provider: str, customers: 
         picture=picture,
         **kwargs
     )
+
+
+ORIGIN = re.compile(r'https?://(\[[0-9a-f:.]+\]|[a-z0-9.-]+)(:[0-9]+)?')
+REGEX_HINT_CHARS = frozenset('*\\]?$^[]()')  # as flask-cors
+
+
+def url_origin(url: Any) -> Optional[str]:
+    if not isinstance(url, str):
+        return None
+    try:
+        parts = urlsplit(url.strip())
+        host, port = parts.hostname, parts.port
+    except ValueError:
+        return None
+    if parts.scheme not in ('http', 'https') or not host:
+        return None
+    if ':' in host:
+        host = f'[{host}]'
+    default_port = 443 if parts.scheme == 'https' else 80
+    origin = f'{parts.scheme}://{host}' + (f':{port}' if port and port != default_port else '')
+    return origin if ORIGIN.fullmatch(origin) else None
+
+
+def allowed_origin(url: Any) -> Optional[str]:
+    """Origin of url if the web UI may be served from it, else None."""
+    origin = url_origin(url)
+    if not origin:
+        return None
+
+    own_origins = [absolute_url(), request.host_url, current_app.config['DASHBOARD_URL']]
+    if origin in [url_origin(u) for u in own_origins]:
+        return origin
+
+    cors_origins = current_app.config['CORS_ORIGINS'] or []
+    if isinstance(cors_origins, (str, re.Pattern)):
+        cors_origins = [cors_origins]
+    for allowed in cors_origins:
+        if allowed in ('*', '.*'):
+            continue
+        if isinstance(allowed, re.Pattern):
+            if allowed.fullmatch(origin):
+                return origin
+        elif isinstance(allowed, str):
+            if REGEX_HINT_CHARS.isdisjoint(allowed):
+                if allowed.casefold() == origin:
+                    return origin
+            else:
+                try:
+                    if re.fullmatch(allowed, origin, re.IGNORECASE):
+                        return origin
+                except re.error:
+                    continue
+    return None
 
 
 def dashboard_link(*parts: str) -> str:

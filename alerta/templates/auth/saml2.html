@@ -3,12 +3,16 @@
 <head>
   <meta charset="UTF-8">
   <title>Authenticating...</title>
+{% if origin %}
   <script type="application/javascript">
-    window.opener.postMessage({{ message | tojson }}, '{{ origin }}');
+    window.opener.postMessage({{ message | tojson }}, {{ origin | tojson }});
     window.close();
   </script>
+{% endif %}
 </head>
 <body>
-
+{% if not origin %}
+  <p>{{ message.message }}</p>
+{% endif %}
 </body>
 </html>
