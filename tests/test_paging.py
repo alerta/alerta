@@ -1,6 +1,6 @@
 import unittest
 
-from alerta.app import create_app, db
+from alerta.app import create_app, db, plugins
 
 
 class PagingTestCase(unittest.TestCase):
@@ -13,6 +13,7 @@ class PagingTestCase(unittest.TestCase):
             self.assertEqual(self.client.post('/alert', json=alert).status_code, 201)
 
     def tearDown(self):
+        plugins.plugins.clear()
         db.destroy()
 
     def test_zero_or_negative_page_size_rejected(self):

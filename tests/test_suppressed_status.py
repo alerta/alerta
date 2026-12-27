@@ -1,4 +1,6 @@
+import os
 import unittest
+from unittest.mock import patch
 
 from alerta.app import create_app, db, plugins
 from alerta.plugins import PluginBase
@@ -24,6 +26,10 @@ class Recorder(PluginBase):
 class SuppressedStatusTestCase(unittest.TestCase):
 
     def setUp(self):
+        env = patch.dict(os.environ, {'NOTIFICATION_BLACKOUT': 'True', 'ALLOWED_ENVIRONMENTS': 'Production,Development'})
+        env.start()
+        self.addCleanup(env.stop)
+        plugins.plugins.clear()
         self.app = create_app({
             'TESTING': True,
             'AUTH_REQUIRED': False,
@@ -80,6 +86,10 @@ class SuppressedStatusTestCase(unittest.TestCase):
 class SuppressedStatusIsaTestCase(unittest.TestCase):
 
     def setUp(self):
+        env = patch.dict(os.environ, {'ALLOWED_ENVIRONMENTS': 'Production,Development'})
+        env.start()
+        self.addCleanup(env.stop)
+        plugins.plugins.clear()
         self.app = create_app({
             'TESTING': True,
             'AUTH_REQUIRED': False,
