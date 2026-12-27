@@ -306,10 +306,10 @@ class Backend(Database):
                SET severity=%(severity)s, status=%(status)s, tags=ARRAY(SELECT DISTINCT UNNEST(tags || %(tags)s)),
                    attributes=%(attributes)s, timeout=%(timeout)s, previous_severity=%(previous_severity)s,
                    update_time=%(update_time)s, history=(%(change)s || history)[1:{limit}]
-             WHERE id=%(id)s OR id LIKE %(like_id)s
+             WHERE id=%(id)s
          RETURNING *
         """.format(limit=current_app.config['HISTORY_LIMIT'])
-        return self._updateone(update, {'id': id, 'like_id': id + '%', 'severity': severity, 'status': status,
+        return self._updateone(update, {'id': id, 'severity': severity, 'status': status,
                                         'tags': tags, 'attributes': attributes, 'timeout': timeout,
                                         'previous_severity': previous_severity, 'update_time': update_time,
                                         'change': history}, returning=True)
@@ -328,37 +328,37 @@ class Backend(Database):
         update = """
             UPDATE alerts
             SET status=%(status)s, timeout=%(timeout)s, update_time=%(update_time)s, history=(%(change)s || history)[1:{limit}]
-            WHERE id=%(id)s OR id LIKE %(like_id)s
+            WHERE id=%(id)s
             RETURNING *
         """.format(limit=current_app.config['HISTORY_LIMIT'])
-        return self._updateone(update, {'id': id, 'like_id': id + '%', 'status': status, 'timeout': timeout, 'update_time': update_time, 'change': history}, returning=True)
+        return self._updateone(update, {'id': id, 'status': status, 'timeout': timeout, 'update_time': update_time, 'change': history}, returning=True)
 
     def tag_alert(self, id, tags):
         update = """
             UPDATE alerts
             SET tags=ARRAY(SELECT DISTINCT UNNEST(tags || %(tags)s))
-            WHERE id=%(id)s OR id LIKE %(like_id)s
+            WHERE id=%(id)s
             RETURNING *
         """
-        return self._updateone(update, {'id': id, 'like_id': id + '%', 'tags': tags}, returning=True)
+        return self._updateone(update, {'id': id, 'tags': tags}, returning=True)
 
     def untag_alert(self, id, tags):
         update = """
             UPDATE alerts
             SET tags=(select array_agg(t) FROM unnest(tags) AS t WHERE NOT t=ANY(%(tags)s) )
-            WHERE id=%(id)s OR id LIKE %(like_id)s
+            WHERE id=%(id)s
             RETURNING *
         """
-        return self._updateone(update, {'id': id, 'like_id': id + '%', 'tags': tags}, returning=True)
+        return self._updateone(update, {'id': id, 'tags': tags}, returning=True)
 
     def update_tags(self, id, tags):
         update = """
             UPDATE alerts
             SET tags=%(tags)s
-            WHERE id=%(id)s OR id LIKE %(like_id)s
+            WHERE id=%(id)s
             RETURNING *
         """
-        return self._updateone(update, {'id': id, 'like_id': id + '%', 'tags': tags}, returning=True)
+        return self._updateone(update, {'id': id, 'tags': tags}, returning=True)
 
     def update_attributes(self, id, old_attrs, new_attrs):
         old_attrs.update(new_attrs)
@@ -367,18 +367,18 @@ class Backend(Database):
         update = """
             UPDATE alerts
             SET attributes=%(attrs)s
-            WHERE id=%(id)s OR id LIKE %(like_id)s
+            WHERE id=%(id)s
             RETURNING attributes
         """
-        return self._updateone(update, {'id': id, 'like_id': id + '%', 'attrs': attrs}, returning=True).attributes
+        return self._updateone(update, {'id': id, 'attrs': attrs}, returning=True).attributes
 
     def delete_alert(self, id):
         delete = """
             DELETE FROM alerts
-            WHERE id=%(id)s OR id LIKE %(like_id)s
+            WHERE id=%(id)s
             RETURNING id
         """
-        return self._deleteone(delete, {'id': id, 'like_id': id + '%'}, returning=True)
+        return self._deleteone(delete, {'id': id}, returning=True)
 
     # BULK
 
@@ -426,10 +426,10 @@ class Backend(Database):
         update = """
             UPDATE alerts
                SET history=(%(history)s || history)[1:{limit}]
-             WHERE id=%(id)s OR id LIKE %(like_id)s
+             WHERE id=%(id)s
          RETURNING *
         """.format(limit=current_app.config['HISTORY_LIMIT'])
-        return self._updateone(update, {'id': id, 'like_id': id + '%', 'history': history}, returning=True)
+        return self._updateone(update, {'id': id, 'history': history}, returning=True)
 
     def get_alerts(self, query=None, raw_data=False, history=False, page=None, page_size=None):
         query = query or Query()
@@ -974,10 +974,10 @@ class Backend(Database):
     def delete_heartbeat(self, id):
         delete = """
             DELETE FROM heartbeats
-            WHERE id=%(id)s OR id LIKE %(like_id)s
+            WHERE id=%(id)s
             RETURNING id
         """
-        return self._deleteone(delete, {'id': id, 'like_id': id + '%'}, returning=True)
+        return self._deleteone(delete, {'id': id}, returning=True)
 
     # API KEYS
 
@@ -1442,7 +1442,7 @@ class Backend(Database):
     def get_alert_notes(self, id, page=None, page_size=None):
         select = """
             SELECT * FROM notes
-             WHERE alert ~* (%s)
+             WHERE alert=%s
         """
         return self._fetchall(select, (id,), limit=page_size, offset=(page - 1) * page_size)
 
