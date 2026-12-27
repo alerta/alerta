@@ -55,7 +55,7 @@ class RequireNoteTestCase(unittest.TestCase):
 
             response = self.client.put(f'/_bulk/alerts/action?resource={self.resource}', json={'action': 'close', 'text': 'fixed'})
             self.assertEqual(response.status_code, 202, response.data)
-            task.delay.assert_called_once_with([self.alert_id], 'close', 'fixed', None, None)
+            task.delay.assert_called_once_with([self.alert_id], 'close', 'fixed', None, None, customers=[])
 
     def test_off_by_default(self):
         client = create_app({'TESTING': True, 'AUTH_REQUIRED': False}).test_client()
