@@ -11,11 +11,14 @@ celery = create_celery_app()
 
 
 @celery.task
-def action_alerts(alerts: List[str], action: str, text: str, timeout: Optional[int], login: str) -> None:
+def action_alerts(alerts: List[str], action: str, text: str, timeout: Optional[int], login: str, customers: Optional[List[str]] = None) -> None:
     updated = []
     errors = []
     for alert_id in alerts:
-        alert = Alert.find_by_id(alert_id)
+        alert = Alert.find_by_id(alert_id, customers)
+        if not alert:
+            errors.append(f'alert {alert_id} not found')
+            continue
 
         try:
             g.login = login
