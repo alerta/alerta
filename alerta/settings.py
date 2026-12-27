@@ -91,6 +91,7 @@ HMAC_AUTH_CREDENTIALS = [
     #     'algorithm': 'sha256'  # valid hmac algorithm eg. sha256, sha384, sha512
     # }
 ]  # type: List[Dict[str, Any]]
+HMAC_AUTH_SCOPES = ['admin:alerts']  # scopes of HMAC-signed requests: forwarded alerts, actions and deletes
 
 AUTH_PROXY = False
 AUTH_PROXY_USER_HEADER = 'X-Proxy-User'  # header field containing the authenticated username (X-Forwarded-User)
