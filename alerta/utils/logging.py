@@ -2,10 +2,46 @@ import json
 import logging
 import os
 from logging.config import dictConfig
+from typing import Any
+from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 import flask
 import yaml
-from flask import Flask, current_app, g, request
+from flask import Flask, Request, current_app, g, request
+from werkzeug.datastructures import MultiDict
+
+SECRET_FIELDS = ('password', 'currentPassword', 'key', 'token', 'secret', 'access_token')
+SECRET_ARGS = ('api-key',)
+REDACTED = '[REDACTED]'
+
+
+def redact(data: Any) -> Any:
+    if isinstance(data, dict):
+        return {k: REDACTED if k in SECRET_FIELDS else redact(v) for k, v in data.items()}
+    if isinstance(data, list):
+        return [redact(v) for v in data]
+    return data
+
+
+def redacted_url(url: str) -> str:
+    parts = urlsplit(url)
+    query = parse_qsl(parts.query, keep_blank_values=True)
+    if not any(k in SECRET_ARGS for k, _ in query):
+        return url
+    return urlunsplit(parts._replace(query=urlencode([(k, v) for k, v in query if k not in SECRET_ARGS])))
+
+
+def redacted_args(args: MultiDict) -> MultiDict:
+    return MultiDict([(k, v) for k, v in args.items(multi=True) if k not in SECRET_ARGS])
+
+
+def redacted_body(r: Request) -> str:
+    data = r.get_json(silent=True)
+    if data is not None:
+        return json.dumps(redact(data))
+    if r.form:
+        return urlencode([(k, REDACTED if k in SECRET_FIELDS else v) for k, v in r.form.items(multi=True)])
+    return r.get_data(as_text=True)
 
 
 class Logger:
@@ -158,9 +194,9 @@ class ContextFilter(logging.Filter):
             record.request_id = g.request_id if hasattr(g, 'request_id') else '-'
             record.endpoint = request.endpoint
             record.method = request.method
-            record.url = request.url
-            record.reqargs = request.args
-            record.data = request.get_data(as_text=True)
+            record.url = redacted_url(request.url)
+            record.reqargs = redacted_args(request.args)
+            record.data = redacted_body(request)
             record.remote_addr = request.remote_addr
             record.user = g.login if hasattr(g, 'login') else None
         else:
