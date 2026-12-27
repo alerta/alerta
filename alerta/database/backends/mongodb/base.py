@@ -374,7 +374,7 @@ class Backend(Database):
             return data
 
     def set_alert(self, id, severity, status, tags, attributes, timeout, previous_severity, update_time, history=None):
-        query = {'_id': {'$regex': '^' + id}}
+        query = {'_id': id}
 
         update = {
             '$set': {
@@ -418,7 +418,7 @@ class Backend(Database):
         """
         Set status and update history.
         """
-        query = {'_id': {'$regex': '^' + id}}
+        query = {'_id': id}
 
         update = {
             '$set': {'status': status, 'timeout': timeout, 'updateTime': update_time},
@@ -441,18 +441,18 @@ class Backend(Database):
         Append tags to tag list. Don't add same tag more than once.
         """
         response = self.get_db().alerts.update_one(
-            {'_id': {'$regex': '^' + id}}, {'$addToSet': {'tags': {'$each': tags}}})
+            {'_id': id}, {'$addToSet': {'tags': {'$each': tags}}})
         return response.matched_count > 0
 
     def untag_alert(self, id, tags):
         """
         Remove tags from tag list.
         """
-        response = self.get_db().alerts.update_one({'_id': {'$regex': '^' + id}}, {'$pullAll': {'tags': tags}})
+        response = self.get_db().alerts.update_one({'_id': id}, {'$pullAll': {'tags': tags}})
         return response.matched_count > 0
 
     def update_tags(self, id, tags):
-        response = self.get_db().alerts.update_one({'_id': {'$regex': '^' + id}}, update={'$set': {'tags': tags}})
+        response = self.get_db().alerts.update_one({'_id': id}, update={'$set': {'tags': tags}})
         return response.matched_count > 0
 
     def update_attributes(self, id, old_attrs, new_attrs):
@@ -466,14 +466,14 @@ class Backend(Database):
 
         if update:
             return self.get_db().alerts.find_one_and_update(
-                {'_id': {'$regex': '^' + id}},
+                {'_id': id},
                 update=update,
                 return_document=ReturnDocument.AFTER
             )['attributes']
         return {}
 
     def delete_alert(self, id):
-        response = self.get_db().alerts.delete_one({'_id': {'$regex': '^' + id}})
+        response = self.get_db().alerts.delete_one({'_id': id})
         return True if response.deleted_count == 1 else False
 
     # BULK
@@ -513,7 +513,7 @@ class Backend(Database):
     # SEARCH & HISTORY
 
     def add_history(self, id, history):
-        query = {'_id': {'$regex': '^' + id}}
+        query = {'_id': id}
 
         update = {
             '$push': {
@@ -1143,7 +1143,7 @@ class Backend(Database):
         return self.get_db().heartbeats.count_documents(query.where)
 
     def delete_heartbeat(self, id):
-        response = self.get_db().heartbeats.delete_one({'_id': {'$regex': '^' + id}})
+        response = self.get_db().heartbeats.delete_one({'_id': id})
         return True if response.deleted_count == 1 else False
 
     # API KEYS
@@ -1281,7 +1281,7 @@ class Backend(Database):
             update['$set'] = kwargs
 
         return self.get_db().users.find_one_and_update(
-            {'_id': {'$regex': '^' + id}}, update=update, return_document=ReturnDocument.AFTER
+            {'_id': id}, update=update, return_document=ReturnDocument.AFTER
         )
 
     def update_user_attributes(self, id, old_attrs, new_attrs):
@@ -1294,7 +1294,7 @@ class Backend(Database):
         update = {
             '$set': {'attributes': attrs}
         }
-        response = self.get_db().users.update_one({'_id': {'$regex': '^' + id}}, update=update)
+        response = self.get_db().users.update_one({'_id': id}, update=update)
         return response.matched_count > 0
 
     def delete_user(self, id):
@@ -1510,11 +1510,7 @@ class Backend(Database):
         return self.get_db().notes.find(query.where, sort=query.sort).skip((page - 1) * page_size).limit(page_size)
 
     def get_alert_notes(self, id, page=None, page_size=None):
-        if len(id) == 8:
-            query = {'alert': {'$regex': '^' + id}}
-        else:
-            query = {'alert': id}
-        return self.get_db().notes.find(query).skip((page - 1) * page_size).limit(page_size)
+        return self.get_db().notes.find({'alert': id}).skip((page - 1) * page_size).limit(page_size)
 
     def get_customer_notes(self, customer, page=None, page_size=None):
         return self.get_db().notes.find({'customer': customer}).skip((page - 1) * page_size).limit(page_size)
