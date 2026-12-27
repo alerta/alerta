@@ -840,7 +840,7 @@ class Backend(Database):
 
     # ENVIRONMENTS
 
-    def get_environments(self, query=None, page=1, page_size=1000):
+    def get_environments(self, query=None, page=1, page_size=1000, customers=None):
         query = query or Query()
 
         def pipeline(group_by):
@@ -866,6 +866,7 @@ class Backend(Database):
             status_count[r['_id']['environment']].append((r['_id']['status'], r['count']))
 
         pipeline_different_envs = [
+            {'$match': {'customer': {'$in': customers}} if customers else {}},
             {
                 '$group':{
                     '_id': '$environment',
@@ -893,7 +894,7 @@ class Backend(Database):
 
     # SERVICES
 
-    def get_services(self, query=None, topn=1000):
+    def get_services(self, query=None, topn=1000, customers=None):
         query = query or Query()
 
         def pipeline(group_by):
@@ -921,6 +922,7 @@ class Backend(Database):
             status_count[(r['_id']['environment'], r['_id']['service'])].append((r['_id']['status'], r['count']))
 
         pipeline = [
+            {'$match': {'customer': {'$in': customers}} if customers else {}},
             {'$unwind': '$service'},
             {'$group': {'_id': {'environment': '$environment', 'service': '$service'}}},
             {'$limit': topn}
@@ -1520,10 +1522,11 @@ class Backend(Database):
         return self.get_db().notes.find({'customer': customer}).skip((page - 1) * page_size).limit(page_size)
 
     def update_note(self, id, **kwargs):
-        kwargs['updateTime'] = datetime.utcnow()
+        update = {k: kwargs[k] for k in ('text', 'attributes', 'user') if kwargs.get(k) is not None}
+        update['updateTime'] = datetime.utcnow()
         return self.get_db().notes.find_one_and_update(
             {'_id': id},
-            update={'$set': kwargs},
+            update={'$set': update},
             return_document=ReturnDocument.AFTER
         )
 

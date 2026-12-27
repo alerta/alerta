@@ -517,7 +517,7 @@ def get_environments():
     query = qb.alerts.from_params(request.args, customers=g.customers)
     total = Alert.get_environments_count(query)
     paging = Page.from_params(request.args, items=total)
-    environments = Alert.get_environments(query, paging.page, paging.page_size)
+    environments = Alert.get_environments(query, paging.page, paging.page_size, customers=g.customers)
 
     if environments:
         return jsonify(
@@ -550,7 +550,7 @@ def get_environments():
 @jsonp
 def get_services():
     query = qb.alerts.from_params(request.args, customers=g.customers)
-    services = Alert.get_services(query)
+    services = Alert.get_services(query, customers=g.customers)
 
     if services:
         return jsonify(

@@ -2,6 +2,7 @@ import base64
 import re
 from functools import wraps
 from typing import TYPE_CHECKING
+from uuid import uuid4
 
 import mohawk
 from flask import current_app, g, request
@@ -19,6 +20,9 @@ if TYPE_CHECKING:
     from typing import List  # noqa
 
     from alerta.models.enums import Scope  # noqa
+
+# An empty customer list means every customer; this name matches none.
+NO_CUSTOMER = str(uuid4())
 
 
 def get_proxy_user(username: str, roles: 'List[str]') -> User:
@@ -185,7 +189,7 @@ def permission(scope=None):
                 if Permission.is_in_scope(scope, have_scopes=current_app.config['READONLY_SCOPES']):
                     g.user_id = None
                     g.login = None
-                    g.customers = []
+                    g.customers = [NO_CUSTOMER] if current_app.config['CUSTOMER_VIEWS'] else []
                     g.scopes = current_app.config['READONLY_SCOPES']
                     return f(*args, **kwargs)
 
