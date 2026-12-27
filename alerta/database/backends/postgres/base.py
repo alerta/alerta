@@ -14,7 +14,7 @@ from psycopg2.extras import Json, NamedTupleCursor, register_composite
 
 from alerta.app import alarm_model
 from alerta.database.base import Database
-from alerta.exceptions import NoCustomerMatch
+from alerta.exceptions import ApiError, NoCustomerMatch
 from alerta.models.enums import ADMIN_SCOPES
 from alerta.models.heartbeat import HeartbeatStatus
 from alerta.utils.format import DateTime
@@ -1624,8 +1624,7 @@ class Backend(Database):
         Insert, with return.
         """
         cursor = self.get_db().cursor()
-        self._log(cursor, query, vars)
-        cursor.execute(query, vars)
+        self._execute(cursor, query, vars)
         self.get_db().commit()
         return cursor.fetchone()
 
@@ -1634,8 +1633,7 @@ class Backend(Database):
         Return none or one row.
         """
         cursor = self.get_db().cursor()
-        self._log(cursor, query, vars)
-        cursor.execute(query, vars)
+        self._execute(cursor, query, vars)
         return cursor.fetchone()
 
     def _fetchall(self, query, vars, limit=None, offset=0):
@@ -1645,8 +1643,7 @@ class Backend(Database):
         if limit is not None:
             query += f' LIMIT {limit} OFFSET {offset}'
         cursor = self.get_db().cursor()
-        self._log(cursor, query, vars)
-        cursor.execute(query, vars)
+        self._execute(cursor, query, vars)
         return cursor.fetchall()
 
     def _updateone(self, query, vars, returning=False):
@@ -1654,8 +1651,7 @@ class Backend(Database):
         Update, with optional return.
         """
         cursor = self.get_db().cursor()
-        self._log(cursor, query, vars)
-        cursor.execute(query, vars)
+        self._execute(cursor, query, vars)
         self.get_db().commit()
         return cursor.fetchone() if returning else None
 
@@ -1664,8 +1660,7 @@ class Backend(Database):
         Update, with optional return.
         """
         cursor = self.get_db().cursor()
-        self._log(cursor, query, vars)
-        cursor.execute(query, vars)
+        self._execute(cursor, query, vars)
         self.get_db().commit()
         return cursor.fetchall() if returning else None
 
@@ -1680,8 +1675,7 @@ class Backend(Database):
         Delete, with optional return.
         """
         cursor = self.get_db().cursor()
-        self._log(cursor, query, vars)
-        cursor.execute(query, vars)
+        self._execute(cursor, query, vars)
         self.get_db().commit()
         return cursor.fetchone() if returning else None
 
@@ -1690,10 +1684,16 @@ class Backend(Database):
         Delete multiple rows, with optional return.
         """
         cursor = self.get_db().cursor()
-        self._log(cursor, query, vars)
-        cursor.execute(query, vars)
+        self._execute(cursor, query, vars)
         self.get_db().commit()
         return cursor.fetchall() if returning else None
+
+    def _execute(self, cursor, query, vars):
+        self._log(cursor, query, vars)
+        try:
+            cursor.execute(query, vars)
+        except psycopg2.errors.InvalidRegularExpression as e:
+            raise ApiError('Invalid regular expression', 400, errors=[e.diag.message_primary])
 
     def _log(self, cursor, query, vars):
         current_app.logger.debug('{stars}\n{query}\n{stars}'.format(
