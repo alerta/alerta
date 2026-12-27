@@ -94,3 +94,31 @@ class OidcLinkingTestCase(unittest.TestCase):
         self.assertNotIn('oid', claims)
         self.assertEqual(claims['email'], 'alice.new@corp.example')
         self.assertEqual(users, 2)
+
+    def test_unverified_email_login_is_not_an_admin_user(self):
+        userinfo = {'sub': 'new-subject', 'name': 'Mallory', 'email': 'admin@alerta.io'}
+        claims, _ = self.login({**userinfo, 'email_verified': False})
+        self.assertNotIn('admin', claims['scope'].split())
+        claims, _ = self.login({**userinfo, 'email_verified': True})
+        self.assertIn('admin', claims['scope'].split())
+
+    def test_unverified_email_domain_is_not_allowed(self):
+        userinfo = {'sub': 'new-subject', 'name': 'Mallory', 'preferred_username': 'mallory', 'email': 'mallory@corp.example'}
+        with self.assertRaises(ApiError) as cm:
+            self.login({**userinfo, 'email_verified': False}, ALLOWED_EMAIL_DOMAINS=['corp.example'])
+        self.assertEqual(cm.exception.code, 403)
+        claims, _ = self.login({**userinfo, 'email_verified': True}, ALLOWED_EMAIL_DOMAINS=['corp.example'])
+        self.assertEqual(claims['preferred_username'], 'mallory')
+
+    def test_unverified_email_domain_selects_no_customer(self):
+        from alerta.models.customer import Customer
+        app = create_app({**self.config, 'CUSTOMER_VIEWS': True})
+        with app.test_request_context('/'):
+            app.preprocess_request()
+            Customer(match='corp.example', customer='Corp').create()
+        userinfo = {'sub': 'new-subject', 'name': 'Mallory', 'preferred_username': 'mallory', 'email': 'mallory@corp.example'}
+        with self.assertRaises(ApiError) as cm:
+            self.login({**userinfo, 'email_verified': False}, CUSTOMER_VIEWS=True)
+        self.assertEqual(cm.exception.code, 403)
+        claims, _ = self.login({**userinfo, 'email_verified': True}, CUSTOMER_VIEWS=True)
+        self.assertEqual(claims['customers'], ['Corp'])
