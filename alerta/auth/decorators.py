@@ -59,7 +59,7 @@ def permission(scope=None):
             if key:
                 key_info = ApiKey.verify_key(key)
                 if not key_info:
-                    raise ApiError(f"API key parameter '{key}' is invalid", 401)
+                    raise ApiError('API key is invalid', 401)
                 key_user = User.find_by_username(key_info.user)
                 if key_user and not key_user.is_active:
                     raise ApiError(f'User {key_info.user} not active', 403)
