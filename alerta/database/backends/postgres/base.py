@@ -1011,6 +1011,13 @@ class Backend(Database):
         """
         return self._fetchone(select, {'key': key, 'user': user})
 
+    def get_key_by_secret(self, key):
+        select = """
+            SELECT * FROM keys
+             WHERE key=%s
+        """
+        return self._fetchone(select, (key,))
+
     def get_keys(self, query=None, page=None, page_size=None):
         query = query or Query()
         select = f"""
@@ -1035,7 +1042,7 @@ class Backend(Database):
         """
         return self._fetchone(select, query.vars).count
 
-    def update_key(self, key, **kwargs):
+    def update_key(self, id, owner=None, **kwargs):
         update = """
             UPDATE keys
             SET
@@ -1050,29 +1057,31 @@ class Backend(Database):
             update += 'expire_time=%(expireTime)s, '
         if 'customer' in kwargs:
             update += 'customer=%(customer)s, '
-        update += """
+        update += f"""
             id=id
-            WHERE (id=%(key)s OR key=%(key)s)
+            WHERE id=%(id)s
+              AND {'"user"=%(owner)s' if owner else '1=1'}
             RETURNING *
         """
-        kwargs['key'] = key
+        kwargs['id'] = id
+        kwargs['owner'] = owner
         return self._updateone(update, kwargs, returning=True)
 
-    def update_key_last_used(self, key):
+    def update_key_last_used(self, id):
         update = """
             UPDATE keys
             SET last_used_time=NOW() at time zone 'utc', count=count + 1
-            WHERE id=%s OR key=%s
+            WHERE id=%s
         """
-        return self._updateone(update, (key, key))
+        return self._updateone(update, (id,))
 
-    def delete_key(self, key):
+    def delete_key(self, id):
         delete = """
             DELETE FROM keys
-            WHERE id=%s OR key=%s
+            WHERE id=%s
             RETURNING key
         """
-        return self._deleteone(delete, (key, key), returning=True)
+        return self._deleteone(delete, (id,), returning=True)
 
     # USERS
 

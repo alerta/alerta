@@ -1168,6 +1168,9 @@ class Backend(Database):
             query['user'] = user
         return self.get_db().keys.find_one(query)
 
+    def get_key_by_secret(self, key):
+        return self.get_db().keys.find_one({'$or': [{'key': key}, {'_id': key, 'key': {'$exists': False}}]})
+
     # list
     def get_keys(self, query=None, page=None, page_size=None):
         query = query or Query()
@@ -1180,17 +1183,20 @@ class Backend(Database):
         query = query or Query()
         return self.get_db().keys.count_documents(query.where)
 
-    def update_key(self, key, **kwargs):
+    def update_key(self, id, owner=None, **kwargs):
+        query = {'_id': id}
+        if owner:
+            query['user'] = owner
         return self.get_db().keys.find_one_and_update(
-            {'$or': [{'key': key}, {'_id': key}]},
+            query,
             update={'$set': kwargs},
             return_document=ReturnDocument.AFTER
         )
 
     # update
-    def update_key_last_used(self, key):
+    def update_key_last_used(self, id):
         return self.get_db().keys.update_one(
-            {'$or': [{'key': key}, {'_id': key}]},
+            {'_id': id},
             {
                 '$set': {'lastUsedTime': datetime.utcnow()},
                 '$inc': {'count': 1}
@@ -1198,9 +1204,8 @@ class Backend(Database):
         ).matched_count == 1
 
     # delete
-    def delete_key(self, key):
-        query = {'$or': [{'key': key}, {'_id': key}]}
-        response = self.get_db().keys.delete_one(query)
+    def delete_key(self, id):
+        response = self.get_db().keys.delete_one({'_id': id})
         return True if response.deleted_count == 1 else False
 
     # USERS
