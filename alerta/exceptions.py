@@ -1,9 +1,40 @@
 import traceback
-from typing import Any, Dict, Tuple, Union
+from typing import Any, Dict, List, Tuple, Type, Union
 
 from flask import Response, current_app, g, jsonify
 from werkzeug.exceptions import HTTPException
 from werkzeug.routing import RoutingException
+
+INTERNAL_ERROR = 'An internal error has occurred!'
+
+
+def _database_errors() -> Tuple[Type[BaseException], ...]:
+    errors: List[Type[BaseException]] = []
+    try:
+        import psycopg2
+        errors.append(psycopg2.Error)
+    except ImportError:
+        pass
+    try:
+        import pymongo.errors
+        errors.append(pymongo.errors.PyMongoError)
+    except ImportError:
+        pass
+    return tuple(errors)
+
+
+DATABASE_ERRORS = _database_errors()
+
+
+def caused_by_database_error(error: BaseException) -> bool:
+    seen = set()
+    cause = error  # type: Any
+    while cause is not None and id(cause) not in seen:
+        if isinstance(cause, DATABASE_ERRORS):
+            return True
+        seen.add(id(cause))
+        cause = cause.__cause__ or cause.__context__
+    return False
 
 
 class BaseError(Exception):
@@ -98,11 +129,12 @@ def handle_http_error(error: HTTPException) -> Tuple[Response, int]:
 def handle_api_error(error: ApiError) -> Tuple[Response, int]:
     if error.code >= 500:
         current_app.logger.exception(error)
+    hide_detail = error.code >= 500 and caused_by_database_error(error)
     return jsonify({
         'status': 'error',
-        'message': error.message,
+        'message': INTERNAL_ERROR if hide_detail else error.message,
         'code': error.code,
-        'errors': error.errors,
+        'errors': None if hide_detail else error.errors,
         'requestId': g.request_id
     }), error.code
 
@@ -127,10 +159,8 @@ def handle_exception(error: Exception) -> Union[Tuple[Response, int], Exception]
     current_app.logger.exception(traceback.format_exc())
     return jsonify({
         'status': 'error',
-        'message': 'An internal error has occurred!',
+        'message': INTERNAL_ERROR,
         'code': 500,
-        'errors': [
-            str(error)
-        ],
+        'errors': [],
         'requestId': g.request_id
     }), 500
