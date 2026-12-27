@@ -100,7 +100,7 @@ def bulk_action_alert():
     if not alerts:
         raise ApiError('not found', 404)
 
-    task = action_alerts.delay(alerts, action, text, timeout, g.login)
+    task = action_alerts.delay(alerts, action, text, timeout, g.login, customers=g.customers)
 
     return jsonify(status='ok', message=f'{len(alerts)} alerts queued for action'), 202, {'Location': absolute_url('/_bulk/task/' + task.id)}
 
