@@ -6,7 +6,8 @@ from uuid import uuid4
 
 import mohawk
 from flask import current_app, g, request
-from jwt import DecodeError, ExpiredSignatureError, InvalidAudienceError
+from jwt import (DecodeError, ExpiredSignatureError, InvalidAudienceError,
+                 InvalidTokenError)
 
 from alerta.auth.hmac import HmacAuth
 from alerta.auth.utils import get_customers, not_authorized
@@ -103,6 +104,8 @@ def permission(scope=None):
                     raise ApiError('Token has expired', 401)
                 except InvalidAudienceError:
                     raise ApiError('Invalid audience', 401)
+                except InvalidTokenError:
+                    raise ApiError('Token is invalid', 401)
                 g.user_id = jwt.oid or jwt.subject
                 g.login = jwt.preferred_username
                 g.customers = jwt.customers

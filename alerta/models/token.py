@@ -3,7 +3,6 @@ from typing import Any, Dict
 
 import jwt
 from flask import current_app
-from jwt import DecodeError, ExpiredSignatureError, InvalidAudienceError
 
 from alerta.utils.response import absolute_url
 
@@ -41,16 +40,13 @@ class Jwt:
 
     @classmethod
     def parse(cls, token: str, key: str = None, verify: bool = True, algorithm: str = 'HS256') -> 'Jwt':
-        try:
-            json = jwt.decode(
-                token,
-                key=key or current_app.config['SECRET_KEY'],
-                options={'verify_signature': verify},
-                algorithms=[algorithm],
-                audience=current_app.config['OAUTH2_CLIENT_ID'] or current_app.config['SAML2_ENTITY_ID'] or absolute_url()
-            )
-        except (DecodeError, ExpiredSignatureError, InvalidAudienceError):
-            raise
+        json = jwt.decode(
+            token,
+            key=key or current_app.config['SECRET_KEY'],
+            options={'verify_signature': verify, 'require': ['exp']},
+            algorithms=[algorithm],
+            audience=current_app.config['OAUTH2_CLIENT_ID'] or current_app.config['SAML2_ENTITY_ID'] or absolute_url()
+        )
 
         return Jwt(
             iss=json.get('iss', None),
