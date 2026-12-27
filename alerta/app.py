@@ -58,6 +58,11 @@ def create_app(config_override: Dict[str, Any] = None, environment: str = None) 
     tracing.setup_tracing(app)
     logger.setup_logging(app)
 
+    if (app.config['AUTH_REQUIRED'] and app.config['AUTH_PROVIDER'] == 'basic' and app.config['SIGNUP_ENABLED']
+            and '*' in app.config['ALLOWED_EMAIL_DOMAINS'] and not app.config['EMAIL_VERIFICATION']):
+        app.logger.warning('Anyone can sign up and get the default user roles %s: set SIGNUP_ENABLED = False, '
+                           'restrict ALLOWED_EMAIL_DOMAINS or turn on EMAIL_VERIFICATION', app.config['USER_ROLES'])
+
     if app.config['USE_PROXYFIX']:
         app.wsgi_app = ProxyFix(app.wsgi_app)  # type: ignore
 
