@@ -186,6 +186,8 @@ def health_check():
 def housekeeping():
     expired_threshold_hrs = request.args.get('expired', type=int)
     info_threshold_hrs = request.args.get('info', type=int)
+    if min(expired_threshold_hrs or 0, info_threshold_hrs or 0) < 0:
+        raise ApiError('housekeeping thresholds must not be negative', 400)
 
     if expired_threshold_hrs:
         expired_threshold = expired_threshold_hrs * 60 * 60  # convert hours to seconds
