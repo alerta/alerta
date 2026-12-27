@@ -10,7 +10,6 @@ from jwt import DecodeError, ExpiredSignatureError, InvalidAudienceError
 from alerta.auth.hmac import HmacAuth
 from alerta.auth.utils import get_customers, not_authorized
 from alerta.exceptions import ApiError, BasicAuthError
-from alerta.models.enums import ADMIN_SCOPES
 from alerta.models.key import ApiKey
 from alerta.models.permission import Permission
 from alerta.models.token import Jwt
@@ -76,8 +75,12 @@ def permission(scope=None):
                 g.user_id = None
                 g.login = receiver.parsed_header.get('id')
                 g.customers = []
-                g.scopes = ADMIN_SCOPES
-                return f(*args, **kwargs)
+                g.scopes = current_app.config['HMAC_AUTH_SCOPES']
+
+                if not Permission.is_in_scope(scope, have_scopes=g.scopes):
+                    raise ApiError(f'Missing required scope: {scope}', 403)
+                else:
+                    return f(*args, **kwargs)
 
             # Bearer Token
             auth_header = request.headers.get('Authorization', '')
