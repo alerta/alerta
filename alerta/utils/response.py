@@ -1,22 +1,11 @@
-from functools import wraps
 from urllib.parse import urljoin
 
 from flask import current_app, request
 
 
 def jsonp(func):
-    """Wraps JSONified output for JSONP requests."""
-    @wraps(func)
-    def decorated(*args, **kwargs):
-        callback = request.args.get('callback', False)
-        if callback:
-            data = str(func(*args, **kwargs).data)
-            content = str(callback) + '(' + data + ')'
-            mimetype = 'application/javascript'
-            return current_app.response_class(content, mimetype=mimetype)
-        else:
-            return func(*args, **kwargs)
-    return decorated
+    """JSONP is no longer supported: the callback parameter is ignored."""
+    return func
 
 
 def absolute_url(path: str = '') -> str:
