@@ -1,3 +1,52 @@
+## v9.4.0 (2026-12-28)
+
+Security release. Several fixes change behaviour that some deployments rely on: read the breaking changes before upgrading.
+
+### BREAKING CHANGE
+
+- **IDs:** a client-chosen `id` (alert, heartbeat, blackout, API key, user, customer, permission or group, and alerts from custom webhooks) must match `[A-Za-z0-9_.:-]{1,128}` and not be `.` or `..`; otherwise 400. A missing or empty `id` is still generated. Existing records keep their IDs.
+- **Short IDs:** an exact ID always wins, and a prefix is tried only for 8-character IDs. PostgreSQL used to match a prefix of any length.
+- **Bulk actions:** the Celery task takes a new `customers` argument. Upgrade workers and web servers together.
+- **HMAC (Hawk):** signed requests get the new `HMAC_AUTH_SCOPES` setting, by default `['admin:alerts']`, instead of full admin, and replayed requests get 401. If you use HMAC credentials for more than forwarding alerts, set `HMAC_AUTH_SCOPES` accordingly.
+- **API keys:** a key's ID no longer authenticates, and only `admin:keys` can choose a key's value.
+- **Delegated admins** (`admin:users`, `admin:groups`, `admin:perms`): cannot give anyone, through roles, login, e-mail, `ADMIN_USERS`, group names or permissions, a scope they do not hold themselves, and cannot change or delete a user who has such a scope. An `admin:users` admin now needs every scope that the users they manage hold, e.g. `read` and `write`. `PUT /perm/<id>` caps scopes as `POST /perm` does.
+- **`GET /management/properties`** needs `admin` and shows secrets as `********`.
+- **Disabled users** get 403 on every authentication method, including existing tokens and API keys. **Deleted users'** tokens get 401, and deleting a user deletes their API keys. Keys for names with no user record, such as service keys from `alertad key --username`, keep working.
+- **Customer views:** with `ALLOW_READONLY` and `CUSTOMER_VIEWS`, anonymous callers see no alerts, heartbeats, blackouts, environments or services. `/environments` and `/services` list only the caller's customers' names. `GET /group/<id>/users` needs `admin:groups`, and with `CUSTOMER_VIEWS` so do `GET /groups` and `GET /group/<id>`.
+- **SAML:** the token is posted only to the API's own origin, the origin of `DASHBOARD_URL` or an origin in `CORS_ORIGINS` (`'*'` does not count). Deployments with `CORS_ORIGINS = ['*']` must set `DASHBOARD_URL`.
+- **OpenID Connect:** a missing `email_verified` claim now means unverified. An unverified e-mail address does not link to an existing account (403), and grants no `ADMIN_USERS` admin role, `ALLOWED_EMAIL_DOMAINS` domain or customer. Microsoft Entra ID never sends the claim: single-tenant deployments can set the new `OIDC_ASSUME_EMAIL_VERIFIED = True`. Do not set it for multi-tenant applications.
+- **Alert status:** a client can no longer create an alert with the suppressed status (`blackout`, or `OOSRV` with ISA 18.2); it is reset to the default status before the plugins run.
+- **JSONP** is removed: `callback=` is ignored.
+- **Paging:** a `page-size` or `limit` of 0 or less gives 400, and larger values are capped at the new `MAX_PAGE_SIZE` (default 1000).
+- **E-mail addresses** need exactly one `@`, and login, sign-up and password reset give 400 for a non-string user name, e-mail or password.
+
+### Fix
+
+- **security**: change, delete and read notes of records by their exact ID only, and look alerts up within the caller's customers in the bulk action task (GHSA-c795-jjp4-3frg)
+- **security**: encode IDs in the forwarder's peer URLs and refuse unsafe ones; limit HMAC-signed requests to `HMAC_AUTH_SCOPES` and refuse replays (GHSA-pfjq-h54m-fvfr)
+- **security**: delegated admin scopes cannot grant more than the caller holds (GHSA-55r7-jr4p-w6f4)
+- **security**: SAML posts the token only to an allowed origin, and reports a failed user creation (GHSA-xx9x-q85q-6fx6)
+- **security**: deleted and disabled users lose API access (GHSA-3q32-87f6-5w56)
+- **security**: OpenID Connect trusts only verified e-mail addresses (GHSA-rxpq-mcxh-pp6g)
+- **security**: a client-supplied suppressed status no longer skips pre-receive plugins (GHSA-78pq-cvgm-hxp8)
+- **security**: close cross-customer disclosures in anonymous read-only access, environments, services, groups, MongoDB note edits and the healthcheck (GHSA-83h4-xjph-75qj)
+- **security**: hide database and exception detail in 500 responses
+- **security**: redact passwords, keys and tokens in request logs, and in the audit trail when `AUDIT_LOG_REDACT` is on
+- **security**: do not echo a rejected API key in the 401 response
+- **security**: return 401 for every invalid JWT, and refuse tokens without `exp`
+- **security**: anchor the default CORS origin pattern
+- **security**: the MCP server refuses IDs with path, query or escape characters
+- invalid regular expressions in filters give 400, and negative housekeeping thresholds give 400
+
+### Feat
+
+- warn at start-up when anyone can sign up and get the default roles
+
+### Upgrade notes
+
+- Records created before 9.4.0 can have IDs that 9.4.0 would refuse. Find them with `SELECT id FROM alerts WHERE id !~ '^[A-Za-z0-9_.:-]{1,128}$'` (PostgreSQL; also `heartbeats`, `blackouts`, `users`, `keys`) or `db.alerts.find({_id: {$not: /^[A-Za-z0-9_.:-]{1,128}$/}})` (MongoDB).
+- API keys of users deleted before 9.4.0 are not removed. Review keys whose user no longer exists.
+
 ## v9.3.1 (2026-12-26)
 
 ### BREAKING CHANGE
