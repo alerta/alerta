@@ -15,6 +15,19 @@ from alerta.utils.response import absolute_url
 JSON = Dict[str, Any]
 
 
+def validate_email(email: Any) -> None:
+    local, _, domain = email.partition('@') if isinstance(email, str) else ('', '', '')
+    if not local or not domain or '@' in domain:
+        raise ValueError(f'Value for "email" not valid: {email}')
+
+
+def validate_password(password: Any) -> None:
+    if not password:
+        raise ValueError('password not allowed to be empty')
+    if not isinstance(password, str):
+        raise ValueError('password must be a string')
+
+
 class UserStatus(StrEnum):
 
     Active = 'active'
@@ -61,8 +74,9 @@ class User:
 
     @classmethod
     def parse(cls, json: JSON) -> 'User':
-        if not json.get('password'):
-            raise ValueError('password not allowed to be empty')
+        validate_password(json.get('password'))
+        if json.get('email') is not None:
+            validate_email(json['email'])
         return User(
             id=valid_id(json.get('id')),
             name=json['name'],
@@ -158,10 +172,14 @@ class User:
     @staticmethod
     def find_by_username(username: str) -> Optional['User']:
         """A username may be a login id or an email address."""
+        if not isinstance(username, str):
+            return None
         return User.from_db(db.get_user_by_username(username))
 
     @staticmethod
     def find_by_email(email: str) -> Optional['User']:
+        if not isinstance(email, str):
+            return None
         return User.from_db(db.get_user_by_email(email))
 
     @staticmethod
@@ -178,12 +196,10 @@ class User:
     def update(self, **kwargs) -> 'User':
         email_changed = kwargs.get('email', None) not in (None, self.email)
         if kwargs.get('email', None) is not None:
-            if '@' not in kwargs['email']:
-                raise ValueError(f"Value for \"email\" not valid: {kwargs['email']}")
+            validate_email(kwargs['email'])
             kwargs['email_verified'] = kwargs.get('email_verified', False)
         if 'password' in kwargs:
-            if not kwargs['password']:
-                raise ValueError('password not allowed to be empty')
+            validate_password(kwargs['password'])
             kwargs['password'] = utils.generate_password_hash(kwargs['password'])
         if 'role' in kwargs:
             kwargs['roles'] = [kwargs['role']]  # backwards compat

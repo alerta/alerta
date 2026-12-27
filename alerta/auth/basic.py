@@ -77,6 +77,8 @@ def login():
         raise ApiError("must supply 'username' and 'password'", 401)
     if not password:
         raise ApiError("must supply 'username' and 'password'", 401)
+    if not isinstance(username, str) or not isinstance(password, str):
+        raise ApiError("'username' and 'password' must be strings", 400)
 
     user = User.check_credentials(username, password)
     if not user:
@@ -137,6 +139,8 @@ def forgot():
         email = request.json['email']
     except KeyError:
         raise ApiError("must supply 'email'", 400)
+    if not isinstance(email, str):
+        raise ApiError("'email' must be a string", 400)
 
     # Answer the same for every address, so this cannot be used to find accounts.
     dashboard_link()
@@ -159,6 +163,8 @@ def reset(hash):
         password = request.json['password']
     except KeyError:
         raise ApiError("must supply 'password'", 400)
+    if not isinstance(password, str):
+        raise ApiError("'password' must be a string", 400)
 
     user = User.verify_hash(hash, salt='reset')
     if user:
