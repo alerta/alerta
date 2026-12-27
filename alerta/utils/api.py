@@ -42,6 +42,9 @@ def assign_customer(wanted: str = None, permission: str = Scope.admin_alerts) ->
 
 def process_alert(alert: Alert) -> Alert:
 
+    if alert.is_suppressed:
+        alert.status = alarm_model.DEFAULT_STATUS
+
     wanted_plugins, wanted_config = plugins.routing(alert)
 
     skip_plugins = False
