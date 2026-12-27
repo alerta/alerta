@@ -149,7 +149,7 @@ class ApiKey:
         """
         return [ApiKey.from_db(key) for key in db.get_keys_by_user(user)]
 
-    def update(self, owner: str = None, **kwargs) -> 'ApiKey':
+    def update(self, owner: Optional[str] = None, **kwargs) -> 'ApiKey':
         if isinstance(kwargs.get('expireTime'), str):
             kwargs['expireTime'] = DateTime.parse(kwargs['expireTime'])
         if kwargs.get('expireTime') is None:
