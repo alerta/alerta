@@ -315,11 +315,21 @@ class Backend(Database):
                                         'change': history}, returning=True)
 
     def get_alert(self, id, customers=None):
-        select = """
+        customer = 'customer=ANY(%(customers)s)' if customers else '1=1'
+        select = f"""
+            SELECT * FROM alerts
+             WHERE (id=%(id)s OR last_receive_id=%(id)s)
+               AND {customer}
+          ORDER BY id=%(id)s DESC
+        """
+        alert = self._fetchone(select, {'id': id, 'customers': customers})
+        if alert or len(id) != 8:
+            return alert
+        select = f"""
             SELECT * FROM alerts
              WHERE (id ~* (%(id)s) OR last_receive_id ~* (%(id)s))
                AND {customer}
-        """.format(customer='customer=ANY(%(customers)s)' if customers else '1=1')
+        """
         return self._fetchone(select, {'id': '^' + re.escape(id), 'customers': customers})
 
     # STATUS, TAGS, ATTRIBUTES
@@ -910,11 +920,15 @@ class Backend(Database):
                    EXTRACT(EPOCH FROM (receive_time - create_time)) AS latency,
                    EXTRACT(EPOCH FROM (NOW() - receive_time)) AS since
               FROM heartbeats
-             WHERE (id=%(id)s OR id LIKE %(like_id)s)
+             WHERE id {match} %(id)s
                AND {customer}
-        """.format(customer='customer=ANY(%(customers)s)' if customers else '1=1')
+        """
+        customer = 'customer=ANY(%(customers)s)' if customers else '1=1'
+        heartbeat = self._fetchone(select.format(match='=', customer=customer), {'id': id, 'customers': customers})
+        if heartbeat or len(id) != 8:
+            return heartbeat
         like_id = id.replace('\\', '\\\\').replace('%', '\\%').replace('_', '\\_') + '%'
-        return self._fetchone(select, {'id': id, 'like_id': like_id, 'customers': customers})
+        return self._fetchone(select.format(match='LIKE', customer=customer), {'id': like_id, 'customers': customers})
 
     def get_heartbeats(self, query=None, page=None, page_size=None):
         query = query or Query()

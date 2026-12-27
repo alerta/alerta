@@ -402,15 +402,13 @@ class Backend(Database):
         )
 
     def get_alert(self, id, customers=None):
-        if len(id) == 8:
-            query = {'$or': [{'_id': {'$regex': '^' + re.escape(id)}}, {'lastReceiveId': {'$regex': '^' + re.escape(id)}}]}
-        else:
-            query = {'$or': [{'_id': id}, {'lastReceiveId': id}]}
-
-        if customers:
-            query['customer'] = {'$in': customers}
-
-        return self.get_db().alerts.find_one(query)
+        customer = {'customer': {'$in': customers}} if customers else {}
+        alerts = self.get_db().alerts
+        alert = alerts.find_one({'_id': id, **customer}) or alerts.find_one({'lastReceiveId': id, **customer})
+        if alert or len(id) != 8:
+            return alert
+        prefix = {'$regex': '^' + re.escape(id)}
+        return alerts.find_one({'$or': [{'_id': prefix}, {'lastReceiveId': prefix}], **customer})
 
     # STATUS, TAGS, ATTRIBUTES
 
@@ -1095,15 +1093,12 @@ class Backend(Database):
         )
 
     def get_heartbeat(self, id, customers=None):
-        if len(id) == 8:
-            query = {'_id': {'$regex': '^' + re.escape(id)}}
-        else:
-            query = {'_id': id}
-
-        if customers:
-            query['customer'] = {'$in': customers}
-
-        return self.get_db().heartbeats.find_one(query)
+        customer = {'customer': {'$in': customers}} if customers else {}
+        heartbeats = self.get_db().heartbeats
+        heartbeat = heartbeats.find_one({'_id': id, **customer})
+        if heartbeat or len(id) != 8:
+            return heartbeat
+        return heartbeats.find_one({'_id': {'$regex': '^' + re.escape(id)}, **customer})
 
     def get_heartbeats(self, query=None, page=None, page_size=None):
         query = query or Query()
