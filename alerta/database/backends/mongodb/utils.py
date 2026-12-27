@@ -27,6 +27,25 @@ EXCLUDE_FROM_QUERY = [
 SEARCH_FIELDS = ['resource', 'event', 'environment', 'service', 'group', 'value', 'text', 'origin', 'type', 'customer', 'tags']
 
 
+def compile_regex(pattern: str, flags: int = 0) -> 're.Pattern[str]':
+    try:
+        return re.compile(pattern, flags)
+    except re.error as e:
+        raise ApiError('Invalid regular expression', 400, errors=[str(e)])
+
+
+def check_regexes(query: Any) -> None:
+    if isinstance(query, dict):
+        for key, value in query.items():
+            if key == '$regex' and isinstance(value, str):
+                compile_regex(value)
+            else:
+                check_regexes(value)
+    elif isinstance(query, list):
+        for value in query:
+            check_regexes(value)
+
+
 class QueryBuilder:
 
     @staticmethod
@@ -74,14 +93,14 @@ class QueryBuilder:
                 if field.endswith('!'):
                     if value.startswith('~'):
                         query[column] = dict()
-                        query[column]['$not'] = re.compile(value[1:], re.IGNORECASE)
+                        query[column]['$not'] = compile_regex(value[1:], re.IGNORECASE)
                     else:
                         query[column] = dict()
                         query[column]['$ne'] = value
                 else:
                     if value.startswith('~'):
                         query[column] = dict()
-                        query[column]['$regex'] = re.compile(value[1:], re.IGNORECASE)
+                        query[column]['$regex'] = compile_regex(value[1:], re.IGNORECASE)
                     else:
                         query[column] = value
             else:
@@ -89,7 +108,7 @@ class QueryBuilder:
                     if '~' in [v[0] for v in value]:
                         value = '|'.join([v.lstrip('~') for v in value])
                         query[column] = dict()
-                        query[column]['$not'] = re.compile(value, re.IGNORECASE)
+                        query[column]['$not'] = compile_regex(value, re.IGNORECASE)
                     else:
                         query[column] = dict()
                         query[column]['$nin'] = value
@@ -97,7 +116,7 @@ class QueryBuilder:
                     if '~' in [v[0] for v in value]:
                         value = '|'.join([v.lstrip('~') for v in value])
                         query[column] = dict()
-                        query[column]['$regex'] = re.compile(value, re.IGNORECASE)
+                        query[column]['$regex'] = compile_regex(value, re.IGNORECASE)
                     else:
                         query[column] = dict()
                         query[column]['$in'] = value
@@ -152,6 +171,7 @@ class Alerts(QueryBuilder):
                 ))
             except ParseException as e:
                 raise ApiError('Failed to parse query string.', 400, [e])
+            check_regexes(query)
         else:
             query = dict()
 
@@ -180,10 +200,11 @@ class Alerts(QueryBuilder):
         # id
         ids = params.getlist('id')
         if len(ids) == 1:
+            compile_regex('^' + ids[0])
             query['$or'] = [{'_id': {'$regex': '^' + ids[0]}}, {'lastReceiveId': {'$regex': '^' + ids[0]}}]
         elif ids:
-            query['$or'] = [{'_id': {'$regex': re.compile('|'.join(['^' + i for i in ids]))}},
-                            {'lastReceiveId': {'$regex': re.compile('|'.join(['^' + i for i in ids]))}}]
+            query['$or'] = [{'_id': {'$regex': compile_regex('|'.join(['^' + i for i in ids]))}},
+                            {'lastReceiveId': {'$regex': compile_regex('|'.join(['^' + i for i in ids]))}}]
 
         # filter, sort-by, group-by
         query = QueryBuilder.filter_query(params, Alerts.VALID_PARAMS, query)
@@ -250,6 +271,7 @@ class Blackouts(QueryBuilder):
                 ))
             except ParseException as e:
                 raise ApiError('Failed to parse query string.', 400, [e])
+            check_regexes(query)
         else:
             query = dict()
 
