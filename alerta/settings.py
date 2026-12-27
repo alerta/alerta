@@ -160,6 +160,7 @@ OIDC_ROLE_CLAIM = OIDC_CUSTOM_CLAIM = 'roles'  # JWT claim name whose value is u
 OIDC_GROUP_CLAIM = 'groups'  # JWT claim name whose value is used in customer mapping
 ALLOWED_OIDC_ROLES = ALLOWED_GITLAB_GROUPS or ALLOWED_KEYCLOAK_ROLES or ['*']
 OIDC_LINK_USER_EMAIL = True  # if using federated IdP link user accounts by verified email addresses
+OIDC_ASSUME_EMAIL_VERIFIED = False  # treat e-mail as verified if the IdP sends no email_verified claim (eg. Entra ID); unsafe for multi-tenant IdPs
 OIDC_ACCEPT_ACCESS_TOKENS = False  # exchange an access token from the identity provider for an Alerta token
 OIDC_ACCESS_TOKEN_AUDIENCE = []  # accepted aud, azp or client_id claims, default is OAUTH2_CLIENT_ID
 
