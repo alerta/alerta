@@ -8,6 +8,7 @@ from alerta.app import db, key_helper
 from alerta.database.base import Query
 from alerta.models.enums import Scope
 from alerta.utils.format import DateTime
+from alerta.utils.ids import valid_id
 from alerta.utils.response import absolute_url
 
 JSON = Dict[str, Any]
@@ -47,7 +48,7 @@ class ApiKey:
             raise ValueError('scopes must be a list')
 
         api_key = ApiKey(
-            id=json.get('id', None),
+            id=valid_id(json.get('id')),
             user=json.get('user', None),
             scopes=[Scope(s) for s in json.get('scopes', [])],
             text=json.get('text', None),

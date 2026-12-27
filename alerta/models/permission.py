@@ -6,6 +6,7 @@ from flask import current_app
 from alerta.app import db
 from alerta.database.base import Query
 from alerta.models.enums import Scope
+from alerta.utils.ids import valid_id
 from alerta.utils.response import absolute_url
 
 JSON = Dict[str, Any]
@@ -25,7 +26,7 @@ class Permission:
             raise ValueError('scopes must be a list')
 
         return Permission(
-            id=json.get('id', None),
+            id=valid_id(json.get('id')),
             match=json.get('match', None),
             scopes=[Scope(s) for s in json.get('scopes', list())]
         )

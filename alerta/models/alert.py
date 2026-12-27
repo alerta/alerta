@@ -15,6 +15,7 @@ from alerta.models.history import History, RichHistory
 from alerta.models.note import Note
 from alerta.utils.format import DateTime
 from alerta.utils.hooks import status_change_hook
+from alerta.utils.ids import valid_id
 from alerta.utils.response import absolute_url
 
 JSON = Dict[str, Any]
@@ -94,7 +95,7 @@ class Alert:
             raise ValueError('customer must not be an empty string')
 
         return Alert(
-            id=json.get('id', None),
+            id=valid_id(json.get('id')),
             resource=json.get('resource', None),
             event=json.get('event', None),
             environment=json.get('environment', None),

@@ -3,6 +3,7 @@ from uuid import uuid4
 
 from alerta.app import db
 from alerta.database.base import Query
+from alerta.utils.ids import valid_id
 from alerta.utils.response import absolute_url
 
 JSON = Dict[str, Any]
@@ -80,7 +81,7 @@ class Group:
     @classmethod
     def parse(cls, json: JSON) -> 'Group':
         return Group(
-            id=json.get('id', None),
+            id=valid_id(json.get('id')),
             name=json.get('name', None),
             text=json.get('text', None)
         )

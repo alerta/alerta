@@ -1,4 +1,6 @@
 import unittest
+from contextlib import ExitStack, contextmanager
+from unittest.mock import patch
 from urllib.parse import quote
 
 from alerta.app import create_app, db
@@ -13,6 +15,15 @@ WILDCARD_IDS = ['zzz|.', '%', '.*......', '.*']
 
 def path(id):
     return quote(id, safe='')
+
+
+@contextmanager
+def unvalidated_ids():
+    # new IDs are validated, but records created before that may still carry any ID
+    with ExitStack() as stack:
+        for model in ('alert', 'heartbeat', 'user'):
+            stack.enter_context(patch(f'alerta.models.{model}.valid_id', side_effect=lambda id: id))
+        yield
 
 
 class IdMatchingTestCase(unittest.TestCase):
@@ -57,7 +68,8 @@ class IdMatchingTestCase(unittest.TestCase):
         return response.json['alert']
 
     def alice_alert(self, id):
-        response = self.client.post('/alert', headers=self.headers['alice'], json=self.alert(f'alice-{id}', id=id))
+        with unvalidated_ids():
+            response = self.client.post('/alert', headers=self.headers['alice'], json=self.alert(f'alice-{id}', id=id))
         self.assertEqual(response.status_code, 201, response.data)
         self.assertEqual(response.json['id'], id)
 
@@ -98,7 +110,8 @@ class IdMatchingTestCase(unittest.TestCase):
 
     def test_delete_removes_only_the_named_heartbeat(self):
         for id in WILDCARD_IDS:
-            response = self.client.post('/heartbeat', headers=self.headers['alice'], json={'id': id, 'origin': f'alice-{id}'})
+            with unvalidated_ids():
+                response = self.client.post('/heartbeat', headers=self.headers['alice'], json={'id': id, 'origin': f'alice-{id}'})
             self.assertEqual(response.status_code, 201, response.data)
             response = self.client.delete(f'/heartbeat/{path(id)}', headers=self.headers['alice'])
             self.assertEqual(response.status_code, 200, response.data)
@@ -121,9 +134,10 @@ class IdMatchingTestCase(unittest.TestCase):
 
         for n, id in enumerate(WILDCARD_IDS):
             email = f'mallory{n}@alpha.example'
-            response = self.client.post('/user', headers=self.headers['admin'], json={
-                'id': id, 'name': 'Mallory', 'email': email, 'password': 'M4llory-pw-1', 'roles': ['user']
-            })
+            with unvalidated_ids():
+                response = self.client.post('/user', headers=self.headers['admin'], json={
+                    'id': id, 'name': 'Mallory', 'email': email, 'password': 'M4llory-pw-1', 'roles': ['user']
+                })
             self.assertEqual(response.status_code, 201, response.data)
             token = self.client.post('/auth/login', json={'username': email, 'password': 'M4llory-pw-1'}).json['token']
             headers = {'Authorization': f'Bearer {token}'}

@@ -10,6 +10,7 @@ from alerta.models.alert import Alert
 from alerta.models.enums import Scope
 from alerta.utils.api import assign_customer, process_alert
 from alerta.utils.audit import write_audit_trail
+from alerta.utils.ids import valid_id
 
 from . import webhooks
 
@@ -42,6 +43,12 @@ def custom(webhook, path):
         rv = [rv]
 
     if isinstance(rv, list):
+        try:
+            for alert in rv:
+                valid_id(alert.id)
+        except ValueError as e:
+            raise ApiError(str(e), 400)
+
         alerts = []
         for alert in rv:
             alert.customer = assign_customer(wanted=alert.customer)
