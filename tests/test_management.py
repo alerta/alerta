@@ -295,6 +295,14 @@ class ManagementTestCase(unittest.TestCase):
         self.assertListEqual(data['unshelve'], [])
         self.assertListEqual(data['unack'], [])
 
+    def test_housekeeping_negative_thresholds_refused(self):
+        response = self.client.post('/alert', json={**self.expired_alert, 'timeout': 0})
+        self.assertEqual(response.status_code, 201)
+        for params in ['expired=-1', 'info=-1', 'expired=-1&info=-1', 'expired=2&info=-3']:
+            response = self.client.get(f'/management/housekeeping?{params}')
+            self.assertEqual(response.status_code, 400, (params, response.data))
+        self.assertEqual(self.client.get('/alerts/count').json['total'], 1)
+
     def test_status(self):
 
         # create alert
