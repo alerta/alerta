@@ -257,7 +257,7 @@ def complete_login(userinfo_endpoint, token_type, access_token, id_token, messag
     if user.status != 'active':
         raise ApiError(f'User {login} is not active', 403)
 
-    trusted_login = login if email_verified or login != email else ''
+    trusted_login = login if email_verified or username or nickname else ''
     domain = user.domain if email_verified else None
 
     if not_authorized('ALLOWED_OIDC_ROLES', roles) or not_authorized('ALLOWED_EMAIL_DOMAINS', groups=[domain]):

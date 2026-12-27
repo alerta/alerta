@@ -161,6 +161,7 @@ class AuthProvidersTestCase(unittest.TestCase):
             'OAUTH2_CLIENT_ID': '38ba6223-a887-43e2-9f7d-8d539df55f67',
             'OAUTH2_CLIENT_SECRET': 'oauth2-client-secret',
             'CUSTOMER_VIEWS': True,
+            'OIDC_ASSUME_EMAIL_VERIFIED': True,
         }
 
         authorization_grant = """
@@ -354,7 +355,7 @@ class AuthProvidersTestCase(unittest.TestCase):
         self.assertEqual(claims.provider, 'openid', claims)
         # self.assertEqual(claims.roles, ['user'], claims)
         self.assertEqual(claims.scopes, ['read', 'write'], claims)
-        self.assertEqual(claims.email_verified, False, claims)
+        self.assertEqual(claims.email_verified, True, claims)
         self.assertEqual(claims.customers, ['Alerta IO'], claims)
 
         token_endpoint_request = m.request_history[2]
@@ -374,6 +375,7 @@ class AuthProvidersTestCase(unittest.TestCase):
             'OAUTH2_CLIENT_ID': '00bb046a-36d9-4411-b93a-2f10fb35f0b5',
             'OAUTH2_CLIENT_SECRET': 'oauth2-client-secret',
             'CUSTOMER_VIEWS': True,
+            'OIDC_ASSUME_EMAIL_VERIFIED': True,
         }
 
         authorization_grant = """
@@ -593,7 +595,7 @@ class AuthProvidersTestCase(unittest.TestCase):
         self.assertEqual(claims.provider, 'azure', claims)
         # self.assertEqual(claims.roles, ['user'], claims)
         self.assertEqual(claims.scopes, ['read', 'write'], claims)
-        self.assertEqual(claims.email_verified, False, claims)
+        self.assertEqual(claims.email_verified, True, claims)
         self.assertEqual(claims.customers, ['Hotmail'], claims)
 
         token_endpoint_request = m.request_history[2]
