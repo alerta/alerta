@@ -5,8 +5,7 @@ from typing import Any
 from uuid import uuid4
 
 from alerta.app import create_app, db, plugins
-from alerta.exceptions import (AlertaException, InvalidAction,
-                               RejectException)
+from alerta.exceptions import AlertaException, InvalidAction, RejectException
 from alerta.models.alert import Alert
 from alerta.models.enums import Status
 from alerta.plugins import PluginBase
