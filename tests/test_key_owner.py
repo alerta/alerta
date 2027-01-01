@@ -70,13 +70,13 @@ class ApiKeyOwnerTestCase(unittest.TestCase):
         return next(k['expireTime'] for k in keys if k['id'] == key_id)
 
     def test_update_keeps_expiry(self):
-        response = self.client.put(f'/key/{self.user_key.id}', json={'expireTime': '2027-01-01T00:00:00.000Z'}, headers=self.admin)
+        response = self.client.put(f'/key/{self.user_key.id}', json={'expireTime': '2099-01-01T00:00:00.000Z'}, headers=self.admin)
         self.assertEqual(response.status_code, 200)
 
         for update in ({'text': 'x'}, {'text': 'y', 'expireTime': None, 'scopes': None}):
             response = self.client.put(f'/key/{self.user_key.id}', json=update, headers=self.user)
             self.assertEqual(response.status_code, 200)
-            self.assertEqual(self.expire_time(self.user_key.id), '2027-01-01T00:00:00.000Z')
+            self.assertEqual(self.expire_time(self.user_key.id), '2099-01-01T00:00:00.000Z')
         self.assertEqual(response.json['key']['text'], 'y')
 
     def test_user_expiry_is_capped(self):
